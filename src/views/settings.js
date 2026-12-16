@@ -1,0 +1,82 @@
+// 設定画面
+import { h, icon, toast, getLogs, onLog, fill } from '../util.js';
+import { cfg, saveCfg, PRESETS, applyPreset } from '../settings.js';
+import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
+import { driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
+import { pwa } from '../pwa.js';
+import { pickMime } from '../recorder.js';
+
+const VERSION = '2.0.0';
+
+export function mountSettings(root) {
+  const page = h('div', { class: 'page settings' });
+  root.append(page);
+  const render = () => {
+    fill(page, 
+      h('header', { class: 'page-head' }, h('h1', null, '設定')),
+      section('録画の画質', [
+        field('プリセット', sel(Object.entries(PRESETS).map(([k, p]) => [k, `${p.label}（${p.desc}）`]).concat([['custom', 'カスタム']]), cfg.preset, (v) => { if (v !== 'custom') applyPreset(v); else { cfg.preset = 'custom'; saveCfg(); } render(); })),
+        field('解像度の上限', sel([[0, '元のまま'], [1440, '1440p'], [1080, '1080p'], [720, '720p'], [540, '540p']], cfg.resH, (v) => setC({ resH: Number(v), preset: 'custom' }))),
+        field('フレームレート', num(cfg.fps, 1, 60, (v) => setC({ fps: v, preset: 'custom' }), 'fps')),
+        field('映像ビットレート', num(cfg.vkbps, 50, 20000, (v) => setC({ vkbps: v, preset: 'custom' }), 'kbps')),
+        field('音声ビットレート', num(cfg.akbps, 32, 256, (v) => setC({ akbps: v, preset: 'custom' }), 'kbps')),
+        field('ファイル形式', sel([['auto', '自動（MP4 を優先）'], ['mp4', 'MP4 / M4A'], ['webm', 'WebM']], cfg.format, (v) => setC({ format: v }))),
+        field('分割', num(cfg.splitMin, 0, 600, (v) => setC({ splitMin: v }), '分ごと（0 で分割しない）')),
+        h('p', { class: 'hint' }, `この PC で使える形式：動画 ${pickMime('video') || 'なし'} ／ 音声 ${pickMime('audio') || 'なし'}`),
+      ]),
+      section('録画中の自動一時停止（無音カット）', [
+        check('無音が続く間は録画を止める（あとから編集でカットすることもできます）', cfg.idleCut, (v) => setC({ idleCut: v })),
+        field('この秒数以上', num(cfg.idleSec, 5, 3600, (v) => setC({ idleSec: v }), '秒')),
+        field('判定', sel([['both', '無音 かつ 画面が動かないとき'], ['audio', '無音なら画面が動いていても']], cfg.idleMode, (v) => setC({ idleMode: v }))),
+      ]),
+      section('音声の警告', [
+        field('相手の声がこの秒数入らなかったら', num(cfg.sysWarnSec, 10, 3600, (v) => setC({ sysWarnSec: v }), '秒')),
+        field('自分の声がこの秒数入らなかったら', num(cfg.micWarnSec, 10, 7200, (v) => setC({ micWarnSec: v }), '秒')),
+        check('Windows の通知も出す', cfg.notify, async (v) => { setC({ notify: v }); if (v && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); }),
+        check('警告音を鳴らす（このアプリの音は録音されません。スピーカーだとマイクに入ることがあります）', cfg.beep, (v) => setC({ beep: v })),
+        h('p', { class: 'hint' }, '警告はこのアプリの画面・タブ名（タスクバー）・小窓モニターに出ます。Meet のタブやウィンドウを録っていれば録画には映りません。'),
+      ]),
+      section('保存先（PC）', [
+        h('div', { class: 'kv' }, h('span', null, 'フォルダ'), h('span', { class: 'v' }, icon('folder', 16), store.dir ? (store.dir.name || '選んだフォルダ') : '未選択（ダウンロード保存）'),
+          canPickFolder() ? h('button', { class: 'btn sm', onClick: () => chooseDir({ forceNew: !!store.dir }) }, store.dir ? '変更' : 'フォルダを選ぶ') : null),
+        field('ファイル名の先頭（会議名が空のとき）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
+      ]),
+      section('Google ドライブ', [
+        h('div', { class: 'kv' }, h('span', null, '状態'),
+          h('span', { class: 'chip ' + (driveConnected() ? 'ok' : '') }, !driveConfigured() ? '未設定' : driveConnected() ? '接続中' : '未接続（保存するときに接続します）'),
+          driveConfigured() ? (driveConnected() ? h('button', { class: 'btn sm', onClick: disconnect }, '切断') : h('button', { class: 'btn sm', onClick: () => getToken().then(() => toast('接続しました', 'ok')).catch((e) => toast(e.message, 'error')) }, '接続テスト')) : null),
+        field('OAuth クライアント ID', text(cfg.gClientId, (v) => { setC({ gClientId: v.trim() }); G.token = null; preloadGIS(); render(); }, 'xxxxxxxx.apps.googleusercontent.com', 'wide')),
+        field('保存先フォルダ名', h('span', null, 'マイドライブ ／ ', text(cfg.gRoot, (v) => setC({ gRoot: v || '会議レコーダー' })))),
+        check('会議ごとにフォルダを分ける', cfg.gPerMeeting, (v) => setC({ gPerMeeting: v })),
+        check('ドライブに保存できたら PC 側のファイルを削除する', cfg.gDeleteLocal, (v) => setC({ gDeleteLocal: v })),
+        h('p', { class: 'hint' }, 'このアプリが作ったファイル以外、ドライブの中身は見えません（drive.file 権限）。クライアント ID の作り方は ',
+          h('a', { href: 'https://github.com/check5004/meet-recorder#readme', target: '_blank', rel: 'noopener' }, '使い方'), ' を見てください。'),
+      ]),
+      section('アプリ', [
+        h('div', { class: 'kv' }, h('span', null, 'バージョン'), h('span', { class: 'v' }, VERSION + (pwa.installed ? '（インストール版）' : ''))),
+        pwa.canInstall ? h('button', { class: 'btn primary', onClick: () => pwa.install() }, icon('install', 16), 'アプリとしてインストール') : null,
+        pwa.updateReady ? h('button', { class: 'btn primary', onClick: () => pwa.applyUpdate() }, icon('refresh', 16), '新しいバージョンに更新') : null,
+        h('p', { class: 'hint' }, 'インストールするとスタートメニューから専用ウィンドウで起動でき、オフラインでも録画・編集できます。'),
+      ]),
+      section('ログ', [h('pre', { class: 'log' }, getLogs().join('\n'))]),
+    );
+    const lg = page.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
+  };
+  const setC = (patch) => { Object.assign(cfg, patch); saveCfg(); };
+  render();
+  const offS = onStore(render);
+  driveEvents.addEventListener('change', render);
+  pwa.addEventListener('change', render);
+  const offL = onLog((line) => { const lg = page.querySelector('.log'); if (lg) { lg.textContent += '\n' + line; lg.scrollTop = lg.scrollHeight; } });
+  return () => { offS(); offL(); driveEvents.removeEventListener('change', render); pwa.removeEventListener('change', render); };
+}
+
+const section = (title, body) => h('section', { class: 'card set' }, h('h2', null, title), body);
+const field = (label, ctl) => h('label', { class: 'field row' }, h('span', { class: 'f-label' }, label), ctl);
+function sel(opts, value, onChange) {
+  const s = h('select', { class: 'input', onChange: (e) => onChange(e.target.value) }, opts.map(([v, l]) => h('option', { value: v }, l)));
+  s.value = String(value); return s;
+}
+const num = (value, min, max, onChange, unit) => h('span', null, h('input', { type: 'number', class: 'input num', min, max, value, onChange: (e) => onChange(Number(e.target.value) || 0) }), unit ? ' ' + unit : '');
+const text = (value, onChange, placeholder = '', cls = '') => h('input', { type: 'text', class: 'input ' + cls, value, placeholder, onChange: (e) => onChange(e.target.value) });
+const check = (label, value, onChange) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: value, onChange: (e) => onChange(e.target.checked) }), h('span', null, label));

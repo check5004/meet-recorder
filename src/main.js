@@ -1,0 +1,117 @@
+// アプリの骨組み：サイドバー・画面切り替え・録画完了シート・PWA
+import { h, icon, $, toast, fmtClock, log, closeModals } from './util.js';
+import { cfg } from './settings.js';
+import { R, S, startTicker, setSysTrack } from './recorder.js';
+import { initStorage, store } from './storage.js';
+import { addFinished, scanFolder, LIB, libEvents } from './library.js';
+import { preloadGIS } from './drive.js';
+import { mountRecord } from './views/record.js';
+import { mountLibrary } from './views/library.js';
+import { mountEditor } from './views/editor.js';
+import { mountSettings } from './views/settings.js';
+import { showFinishSheet } from './views/dialogs.js';
+import { initPWA } from './pwa.js';
+
+const NAV = [
+  { id: 'record', label: '録画', icon: 'record' },
+  { id: 'library', label: 'ライブラリ', icon: 'library' },
+  { id: 'edit', label: '編集', icon: 'edit' },
+];
+export const DEBUG = new URLSearchParams(location.search).has('debug');
+let current = null; // { id, unmount }
+
+function buildShell() {
+  const side = h('nav', { id: 'side' },
+    h('div', { class: 'brand', title: '会議レコーダー' }, h('span', { class: 'logo' }), h('span', null, '会議', h('br'), 'レコーダー')),
+    NAV.map((n) => h('a', { class: 'nav', href: '#/' + n.id, 'data-nav': n.id }, icon(n.icon, 22), h('span', null, n.label), n.id === 'library' ? h('i', { class: 'badge', id: 'libBadge' }) : null)),
+    h('div', { class: 'grow' }),
+    h('a', { class: 'nav', href: '#/settings', 'data-nav': 'settings' }, icon('settings', 22), h('span', null, '設定')),
+  );
+  const pill = h('a', { id: 'recPill', href: '#/record', hidden: true }, h('span', { class: 'dot' }), h('span', { class: 'txt' }));
+  document.body.append(h('div', { id: 'app' }, side, h('main', { id: 'view' })), pill);
+}
+
+function route() {
+  const hash = location.hash.replace(/^#\/?/, '') || 'record';
+  const [id, ...rest] = hash.split('/');
+  const arg = rest.length ? decodeURIComponent(rest.join('/')) : null;
+  const key = id + (arg ? '/' + arg : '');
+  if (current?.key === key) return;
+  closeModals();
+  current?.unmount?.();
+  const view = $('#view');
+  view.replaceChildren();
+  view.className = 'view-' + id;
+  let unmount;
+  if (id === 'library') unmount = mountLibrary(view);
+  else if (id === 'edit') unmount = mountEditor(view, arg);
+  else if (id === 'settings') unmount = mountSettings(view);
+  else unmount = mountRecord(view);
+  current = { key, id, unmount };
+  document.querySelectorAll('[data-nav]').forEach((a) => a.classList.toggle('active', a.dataset.nav === (id === 'edit' ? 'edit' : id)));
+  updatePill();
+}
+
+function updatePill() {
+  const pill = $('#recPill'); if (!pill) return;
+  const rec = S.rec;
+  pill.hidden = !rec || current?.id === 'record';
+  if (rec) {
+    const warn = S.warnings.length > 0;
+    pill.classList.toggle('warn', warn);
+    pill.classList.toggle('paused', rec.state !== 'recording');
+    pill.querySelector('.txt').textContent = (warn ? '⚠ ' : '') + (rec.state === 'recording' ? '録画中 ' : '一時停止 ') + fmtClock(rec.recMs);
+  }
+  // タブ名（タスクバー）も録画状態を表す
+  if (rec) {
+    const warn = S.warnings.length > 0, blink = Math.floor(performance.now() / 800) % 2 === 0;
+    document.title = (warn ? (blink ? '⚠⚠ 音声警告' : '⚠ 音声警告') : rec.state === 'recording' ? '● 録画中' : '一時停止') + ' ' + fmtClock(rec.recMs) + ' - 会議レコーダー';
+    setFavicon(warn ? 'warn' : 'rec');
+  } else if (!document.title.startsWith('会議レコーダー')) { document.title = '会議レコーダー'; setFavicon('normal'); }
+}
+const ICO = {
+  normal: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%23ef4444'/%3E%3C/svg%3E",
+  rec: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='7' fill='%23fff'/%3E%3Ccircle cx='8' cy='8' r='5' fill='%23ef4444'/%3E%3C/svg%3E",
+  warn: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1L15 15H1z' fill='%23f59e0b'/%3E%3Ctext x='8' y='14' font-size='9' text-anchor='middle' fill='black' font-weight='bold'%3E!%3C/text%3E%3C/svg%3E",
+};
+let curIco = '';
+function setFavicon(k) {
+  if (k === curIco) return; curIco = k;
+  let l = document.querySelector('link[rel=icon]');
+  if (!l) { l = h('link', { rel: 'icon' }); document.head.append(l); }
+  l.href = ICO[k];
+}
+function updateBadge() {
+  const b = $('#libBadge'); if (!b) return;
+  const n = [...LIB.values()].filter((e) => e.isNew || e.state === 'uploading').length;
+  b.textContent = n ? String(n) : ''; b.hidden = !n;
+}
+
+async function init() {
+  buildShell();
+  await initStorage();
+  startTicker();
+  R.addEventListener('tick', updatePill);
+  R.addEventListener('change', updatePill);
+  R.addEventListener('finished', async (ev) => {
+    const e = await addFinished(ev.detail);
+    if (e) showFinishSheet(e);
+    updateBadge();
+  });
+  libEvents.addEventListener('change', updateBadge);
+  window.addEventListener('hashchange', route);
+  window.addEventListener('beforeunload', (e) => { if (S.rec || [...LIB.values()].some((x) => x.state === 'uploading')) { e.preventDefault(); e.returnValue = ''; } });
+  document.addEventListener('click', () => { if (S.ac?.state === 'suspended') S.ac.resume(); });
+  if (store.dir) await scanFolder();
+  route();
+  preloadGIS();
+  initPWA();
+  const problems = [];
+  if (!navigator.mediaDevices?.getDisplayMedia) problems.push('画面の取り込み');
+  if (!('MediaRecorder' in window)) problems.push('録画');
+  if (!('VideoEncoder' in window)) problems.push('編集の書き出し');
+  if (problems.length) toast(`このブラウザでは ${problems.join('・')} が使えません。Chrome か Edge の最新版で開いてください。`, 'error', 12000);
+  log('起動しました');
+  if (DEBUG) window.__mr = { S, R, cfg, LIB, store, setSysTrack, scanFolder };
+}
+init();
