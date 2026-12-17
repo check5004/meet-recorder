@@ -1,9 +1,9 @@
 // ライブラリ：録画の一覧・ドライブ保存・削除・編集へ
 import { h, icon, toast, fmtDate, fmtDur, fmtMB, fill } from '../util.js';
-import { LIB, libEvents, sortedEntries, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, fileBlob, filesOfKind } from '../library.js';
+import { unsavedEntries, LIB, libEvents, sortedEntries, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, fileBlob, filesOfKind } from '../library.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, entryDriveStatus, getToken, disconnect } from '../drive.js';
-import { openDriveDialog, confirmDelete } from './dialogs.js';
+import { openDriveDialog, confirmDelete, saveToFolderUI } from './dialogs.js';
 
 let query = '';
 
@@ -21,7 +21,18 @@ export function mountLibrary(root) {
     canPickFolder() ? h('button', { class: 'btn sm', onClick: async () => { await chooseDir({ forceNew: !!store.dir }); await scanFolder({ interactive: true }); } }, store.dir ? 'フォルダを変更' : 'フォルダを選ぶ') : null,
     h('button', { class: 'btn sm', title: 'フォルダの中を読み直す', onClick: async () => { const n = await scanFolder({ interactive: true }); toast(`${n} 件の録画を読み込みました`); } }, icon('refresh', 16), '読み込み'),
     driveChip, driveBtn);
-  root.append(h('div', { class: 'page library' }, head, list, empty));
+  // PC に保存していない録画があれば、まとめて保存できる帯を出す
+  const banner = h('div', { class: 'unsaved-banner', hidden: true });
+  const updBanner = () => {
+    const us = unsavedEntries();
+    banner.hidden = !us.length || !canPickFolder();
+    if (banner.hidden) return;
+    fill(banner, icon('warn', 18),
+      h('span', null, `PC にまだ保存していない録画が ${us.length} 件あります。アプリを閉じると消えます。`),
+      h('button', { class: 'btn primary sm', onClick: async () => { for (const e of unsavedEntries()) { await saveToFolderUI(e); if (!e.fromDir) break; } } },
+        icon('folder', 15), store.dir ? `「${store.dir.name || '保存先フォルダ'}」にまとめて保存` : 'フォルダを選んでまとめて保存'));
+  };
+  root.append(h('div', { class: 'page library' }, head, banner, list, empty));
 
   const updDrive = () => {
     head.querySelector('.fname').textContent = store.dir ? (store.dir.name || '選んだフォルダ') : '保存先フォルダ未選択';
@@ -34,6 +45,7 @@ export function mountLibrary(root) {
     const items = sortedEntries().filter((e) => !q || e.title.toLowerCase().includes(q));
     for (const [base, c] of cards) if (!LIB.has(base)) cards.delete(base);
     fill(list, ...items.map((e) => { let c = cards.get(e.base); if (!c) { c = buildCard(e); cards.set(e.base, c); } c.update(); return c.el; }));
+    updBanner();
     empty.replaceChildren();
     if (!items.length) {
       empty.append(icon('library', 40), h('p', null, LIB.size ? '見つかりませんでした' : 'まだ録画はありません'),
@@ -60,6 +72,7 @@ function buildCard(e) {
   const prog = h('div', { class: 'prog' }, h('div', { class: 'ptext' }), h('div', { class: 'pbar' }, h('i')));
   const btnEdit = h('a', { class: 'btn', href: '#/edit/' + encodeURIComponent(e.base) }, icon('edit', 16), '編集');
   const btnDrive = h('button', { class: 'btn primary', onClick: () => openDriveDialog(e) }, icon('drive', 16), h('span', { class: 'lbl' }, 'ドライブへ'));
+  const btnSave = h('button', { class: 'btn warn-btn', title: 'PC の保存先フォルダに書き込みます', onClick: () => saveToFolderUI(e) }, icon('folder', 16), 'PC に保存');
   const btnMore = h('button', { class: 'icon-btn', title: 'その他' }, h('span', { class: 'dots' }, '⋯'));
   const menu = h('div', { class: 'menu', hidden: true },
     h('button', { onClick: () => play(e) }, icon('play', 14), '再生して確認'),
@@ -69,7 +82,7 @@ function buildCard(e) {
   const el = h('article', { class: 'lib-card' },
     thumb,
     h('div', { class: 'body' }, title, meta, chips, prog),
-    h('div', { class: 'actions' }, btnEdit, btnDrive, h('div', { class: 'more' }, btnMore, menu)));
+    h('div', { class: 'actions' }, btnSave, btnEdit, btnDrive, h('div', { class: 'more' }, btnMore, menu)));
   let thumbReq = false;
   const update = () => {
     el.classList.toggle('new', !!e.isNew);
@@ -86,7 +99,7 @@ function buildCard(e) {
         e.state === 'error' ? h('span', { class: 'chip ng' }, 'ドライブ保存エラー') :
         ds === 'all' ? h('span', { class: 'chip ok' }, icon('check', 12), 'ドライブ保存済み') :
         ds === 'some' ? h('span', { class: 'chip ok' }, '一部ドライブ保存済み') : null,
-      e.fromDir ? h('span', { class: 'chip' }, 'PC') : h('span', { class: 'chip warn' }, '未保存（ダウンロードしていません）'),
+      e.fromDir ? h('span', { class: 'chip' }, 'PC') : h('span', { class: 'chip warn' }, 'PC に未保存（閉じると消えます）'),
       e.drive.folderLink ? h('a', { class: 'chip link', href: e.drive.folderLink, target: '_blank', rel: 'noopener' }, 'ドライブで開く ↗') : null);
     const p = e.progress;
     prog.hidden = !p;
@@ -96,6 +109,7 @@ function buildCard(e) {
       const bar = prog.querySelector('.pbar'); bar.hidden = p.ratio == null; bar.firstChild.style.width = Math.round((p.ratio || 0) * 100) + '%';
     }
     btnDrive.disabled = e.state === 'uploading';
+    btnSave.hidden = e.fromDir || !canPickFolder() || !e.files.some((f) => f.blob);
     btnDrive.querySelector('.lbl').textContent = e.state === 'error' ? '続きから保存' : ds === 'all' ? 'ドライブ（済）' : 'ドライブへ';
   };
   return { el, update };

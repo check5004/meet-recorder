@@ -1,7 +1,7 @@
 // 録画の一覧（PC のフォルダ／今回の録画）と、その状態の保存
 import { idb, log, safeName } from './util.js';
 import { parseBase, baseFor } from './naming.js';
-import { store, downloadBlob } from './storage.js';
+import { store, downloadBlob, chooseDir, ensureDirPermission } from './storage.js';
 import { mediaDuration, thumbnailOf } from './media.js';
 
 export const LIB = new Map(); // base -> entry
@@ -117,6 +117,57 @@ export async function renameEntry(e, title, { files = false } = {}) {
 }
 
 const IDB_KEYS = ['drv:', 'meta:', 'thumb:', 'edit:', 'ana:'];
+
+/** 土台名（base）を付け替えたあとの後始末：ドライブの記録・IndexedDB・一覧のキー */
+async function moveMeta(e, nb, renames) {
+  const ob = e.base;
+  for (const { f, from, to } of renames) {
+    f.name = to;
+    for (const m of [e.drive.files, e.drive.pending]) if (m && from in m) { m[to] = m[from]; delete m[from]; }
+  }
+  for (const k of IDB_KEYS) { const v = await idb.get(k + ob); if (v != null) { await idb.set(k + nb, v); await idb.del(k + ob); } }
+  LIB.delete(ob); e.base = nb; LIB.set(nb, e);
+}
+
+/** まだ PC に保存していない録画（メモリ上）を、保存先フォルダに書き込む。フォルダが無ければ選んでもらう */
+export async function saveToFolder(e) {
+  if (e.fromDir) return true;
+  if (!store.dir) await chooseDir();
+  if (!store.dir || !(await ensureDirPermission())) return false;
+  const dir = store.dir;
+  // 名前は今の会議名に合わせる（録画後に名前を変えていても反映）
+  let nb = fileStem(e);
+  if (nb !== e.base && LIB.has(nb)) nb = e.base;
+  const plan = e.files.map((f) => ({ f, from: f.name, to: nb + f.name.slice(e.base.length) }));
+  for (const p of plan) {
+    if (!p.f.blob) throw new Error(`${p.from} のデータがありません（アプリを開き直した可能性があります）`);
+    if (await dir.getFileHandle(p.to).then(() => true, () => false)) throw new Error(`同じ名前のファイルがフォルダにあります：${p.to}`);
+  }
+  e.progress = { text: 'PC のフォルダに保存しています…', ratio: 0 }; libChanged(e);
+  const written = [];
+  try {
+    const total = plan.reduce((a, p) => a + p.f.blob.size, 0); let done = 0;
+    for (const p of plan) {
+      const fh = await dir.getFileHandle(p.to, { create: true }); written.push(p.to);
+      const w = await fh.createWritable(); await w.write(p.f.blob); await w.close();
+      done += p.f.blob.size; e.progress = { text: 'PC のフォルダに保存しています…', ratio: done / total }; libChanged(e);
+    }
+  } catch (err) {
+    for (const n of written) await dir.removeEntry(n).catch(() => {});
+    e.progress = { text: 'PC に保存できませんでした：' + err.message, error: true }; libChanged(e);
+    throw err;
+  }
+  if (nb !== e.base) await moveMeta(e, nb, plan);
+  for (const p of plan) delete p.f.blob; // メモリを空ける（以後はフォルダから読む）
+  e.fromDir = true; e.progress = { text: `「${dir.name || '保存先フォルダ'}」に保存しました` };
+  saveState(e);
+  log(`PC に保存: ${e.base}（${plan.length} ファイル）`);
+  setTimeout(() => { if (e.progress && !e.progress.ratio && !e.progress.error && e.state !== 'uploading') { e.progress = null; libChanged(e); } }, 6000);
+  libChanged();
+  return true;
+}
+/** PC に保存していない録画（アプリを閉じると消える） */
+export const unsavedEntries = () => [...LIB.values()].filter((e) => !e.fromDir && e.files.some((f) => f.blob));
 /** PC のファイル名を今の会議名に合わせる。できないとき（古いブラウザ・同名あり・保存中）は何もしない */
 async function renameFiles(e) {
   const nb = fileStem(e);
@@ -138,12 +189,7 @@ async function renameFiles(e) {
     throw err;
   }
   const ob = e.base;
-  for (const p of plan) {
-    p.f.name = p.to;
-    for (const m of [e.drive.files, e.drive.pending]) if (m && p.from in m) { m[p.to] = m[p.from]; delete m[p.from]; }
-  }
-  for (const k of IDB_KEYS) { const v = await idb.get(k + ob); if (v != null) { await idb.set(k + nb, v); await idb.del(k + ob); } }
-  LIB.delete(ob); e.base = nb; LIB.set(nb, e);
+  await moveMeta(e, nb, plan);
   saveState(e);
   log(`ファイル名を変更: ${ob} → ${nb}`);
   libChanged();

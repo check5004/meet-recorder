@@ -100,7 +100,7 @@ async function init() {
   });
   libEvents.addEventListener('change', updateBadge);
   window.addEventListener('hashchange', route);
-  window.addEventListener('beforeunload', (e) => { if (S.rec || [...LIB.values()].some((x) => x.state === 'uploading')) { e.preventDefault(); e.returnValue = ''; } });
+  window.addEventListener('beforeunload', (e) => { if (S.rec || [...LIB.values()].some((x) => x.state === 'uploading' || (!x.fromDir && x.files.some((f) => f.blob)))) { e.preventDefault(); e.returnValue = ''; } });
   document.addEventListener('click', () => { if (S.ac?.state === 'suspended') S.ac.resume(); });
   if (store.dir) await scanFolder();
   route();

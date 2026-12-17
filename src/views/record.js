@@ -113,7 +113,9 @@ function renderSetup(refs, rerender) {
   const est = estimateMBPerHour();
   const split = h('input', { type: 'number', class: 'input num', min: 0, max: 600, value: cfg.splitMin, onChange: (e) => { cfg.splitMin = Math.max(0, Number(e.target.value) || 0); saveCfg(); } });
   const dirRow = h('div', { class: 'kv' }, h('span', null, '保存先'),
-    store.dir ? h('span', { class: 'v' }, icon('folder', 16), store.dir.name || '選んだフォルダ') : h('span', { class: 'v warn' }, canPickFolder() ? '未選択（ダウンロード保存）' : 'ダウンロード保存'),
+    store.dir ? h('span', { class: 'v' }, icon('folder', 16), store.dir.name || '選んだフォルダ')
+      : store.candidate ? h('span', { class: 'v' }, icon('folder', 16), `${store.candidate.name}（録画開始のときに許可を確認します）`)
+      : h('span', { class: 'v warn' }, canPickFolder() ? '未選択（録画後に保存先を選べます）' : 'ダウンロード保存'),
     canPickFolder() ? h('button', { class: 'btn sm', onClick: () => chooseDir({ forceNew: !!store.dir }) }, store.dir ? '変更' : store.candidate ? '前回のフォルダを使う' : 'フォルダを選ぶ') : null);
   const card3 = card('3', '画質と保存', [presets,
     h('div', { class: 'kv' }, h('span', null, '分割'), h('span', { class: 'v' }, split, ' 分ごとに別ファイル（0 で分割しない）')),
@@ -126,7 +128,7 @@ function renderSetup(refs, rerender) {
   if (!audioOnly) checks.push([info?.live, info?.live ? '映像 OK' : '録るものを選んでください']);
   if (cfg.useSys) checks.push([sysOk, sysOk ? '相手の声 OK' : '相手の声が取れていません']);
   if (cfg.useMic) checks.push([micOk, micOk ? '自分の声 OK' : 'マイクが未接続']);
-  checks.push([!!store.dir || !canPickFolder() ? true : null, store.dir ? '保存先 OK' : '保存先は未選択（ダウンロード）']);
+  checks.push([!!store.dir || !!store.candidate || !canPickFolder() ? true : null, store.dir || store.candidate ? '保存先 OK' : '保存先は未選択（録画後に選べます）']);
   const ready = audioOnly || info?.live;
   const allOk = checks.every((c) => c[0]);
   const recBtn = h('button', { class: 'rec-btn', disabled: !ready, onClick: async () => {

@@ -2,7 +2,8 @@
 import { h, icon, modal, toast, confirmDialog, fmtClock, fmtMB, fmtDur, fill } from '../util.js';
 import { baseFor } from '../naming.js';
 import { cfg, saveCfg } from '../settings.js';
-import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry } from '../library.js';
+import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry, saveToFolder } from '../library.js';
+import { store, canPickFolder } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
 
 function kindPicker(e, initial) {
@@ -73,7 +74,7 @@ export function showFinishSheet(e) {
     h('div', null, h('b', null, fmtClock(e.recMs)), h('span', null, '録画時間')),
     h('div', null, h('b', null, fmtMB(totalSize(e))), h('span', null, '合計サイズ')),
     h('div', null, h('b', null, String(nMain)), h('span', null, nMain > 1 ? 'ファイル（分割）' : 'ファイル')),
-    h('div', null, h('b', null, e.fromDir ? 'PC に保存済み' : '未保存'), h('span', null, e.fromDir ? 'フォルダ' : 'まだダウンロードしていません')));
+    h('div', { class: e.fromDir ? '' : 'warn' }, h('b', null, e.fromDir ? 'PC に保存済み' : 'まだ PC に未保存'), h('span', null, e.fromDir ? (store.dir?.name || '保存先フォルダ') : 'アプリを閉じると消えます')));
   const choice = (ic, label, desc, fn, kind = '') => h('button', { class: 'choice ' + kind, onClick: async () => { m.close(); await save(); fn(); } },
     icon(ic, 26), h('span', { class: 'c-label' }, label), h('span', { class: 'c-desc' }, desc));
   const m = modal({
@@ -88,9 +89,12 @@ export function showFinishSheet(e) {
         choice('drive', 'Google ドライブに保存', '選んだものだけ送ります', () => openDriveDialog(e), 'primary'),
         e.fromDir
           ? choice('check', 'PC に置いておく', 'あとでライブラリから操作できます', () => {})
-          : choice('download', 'ダウンロード', '動画を PC に保存', () => downloadEntry(e)),
+          : canPickFolder()
+            ? choice('folder', 'PC のフォルダに保存', store.dir ? `「${store.dir.name || '保存先フォルダ'}」に保存します` : '保存先フォルダを選んで保存します', () => saveToFolderUI(e))
+            : choice('download', 'ダウンロード', '動画を PC に保存', () => downloadEntry(e)),
       ),
       h('div', { class: 'finish-foot' },
+        !e.fromDir && canPickFolder() ? h('button', { class: 'btn ghost', onClick: async () => { await save(); downloadEntry(e); } }, icon('download', 16), 'ダウンロードする') : null,
         h('button', { class: 'btn ghost danger', onClick: async () => {
           if (await confirmDialog('この録画を削除しますか？', `「${title.value || e.title}」（${fmtDur(e.durSec)}）を削除します。元に戻せません。`, '削除する', true)) { m.close(); deleteEntry(e); }
         } }, icon('trash', 16), '不要なので削除'))),
@@ -104,4 +108,12 @@ export async function confirmDelete(e) {
     `「${e.title}」のファイル ${e.files.length} 個を${e.fromDir ? ' PC から' : ''}削除します。` + (unsaved ? '\nドライブに保存していないファイルも含まれます。' : '') + '\n元に戻せません。', '削除する', true);
   if (ok) await deleteEntry(e);
   return ok;
+}
+
+/** 未保存の録画を PC のフォルダへ（結果をトーストで知らせる） */
+export async function saveToFolderUI(e) {
+  try {
+    if (await saveToFolder(e)) toast(`「${e.title}」を PC のフォルダに保存しました`, 'ok');
+    else toast('保存先フォルダが選ばれていないため、保存しませんでした', 'error');
+  } catch (err) { toast('PC に保存できませんでした：' + err.message, 'error', 10000); }
 }

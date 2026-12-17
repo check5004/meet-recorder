@@ -1,7 +1,7 @@
 // 録画エンジン：画面・内部音声・マイクを取り込み、MediaRecorder でファイルに書く
 import { cfg, isAudioOnly } from './settings.js';
 import { log, now } from './util.js';
-import { store, ensureDirPermission, FileSink, DownloadSink } from './storage.js';
+import { store, ensureDirPermission, chooseDir, FileSink, DownloadSink } from './storage.js';
 import { baseFor } from './naming.js';
 
 export const R = new EventTarget();
@@ -255,6 +255,8 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
 export async function startRecording({ title } = {}) {
   if (S.rec) return false;
   ensureAC();
+  // 前回の保存先フォルダがあれば、ここで許可を取り直して使う（アプリを開き直すと許可が切れることがある）
+  if (!store.dir && store.candidate) await chooseDir({ candidateOnly: true });
   // マイクの押し忘れ対策：つながっていなければ、録画の前にもう一度つなぐ
   if (cfg.useMic && S.micTrack?.readyState !== 'live') await connectMic();
   if (S.rec) return false;

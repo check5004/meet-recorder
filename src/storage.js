@@ -17,13 +17,14 @@ export async function initStorage() {
 export const canPickFolder = () => 'showDirectoryPicker' in window;
 
 /** 保存先を選ぶ（前回のフォルダがあれば再許可を優先） */
-export async function chooseDir({ forceNew = false } = {}) {
+export async function chooseDir({ forceNew = false, candidateOnly = false } = {}) {
   if (!canPickFolder()) { log('このブラウザはフォルダ保存に対応していません'); return null; }
   try {
     if (!forceNew && store.candidate && !store.dir) {
       const p = await store.candidate.requestPermission({ mode: 'readwrite' });
       if (p === 'granted') { store.dir = store.candidate; emit(); log('保存先: ' + store.dir.name); return store.dir; }
     }
+    if (candidateOnly) return null;
     const d = await window.showDirectoryPicker({ id: 'meetRecorder', mode: 'readwrite', startIn: 'videos' });
     store.dir = store.candidate = d;
     await idb.set('dir', d);
