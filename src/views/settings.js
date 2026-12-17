@@ -39,7 +39,9 @@ export function mountSettings(root) {
       section('保存先（PC）', [
         h('div', { class: 'kv' }, h('span', null, 'フォルダ'), h('span', { class: 'v' }, icon('folder', 16), store.dir ? (store.dir.name || '選んだフォルダ') : '未選択（ダウンロード保存）'),
           canPickFolder() ? h('button', { class: 'btn sm', onClick: () => chooseDir({ forceNew: !!store.dir }) }, store.dir ? '変更' : 'フォルダを選ぶ') : null),
-        field('ファイル名の先頭（会議名が空のとき）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
+        h('p', { class: 'hint' }, 'ファイル名は「日時_会議名_p01.mp4」（例：2026-12-17_0903_週次定例_p01.mp4）。日時が先頭なので、名前順に並べると時系列になります。'),
+        field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（Meet なら会議名や会議コード）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
+        field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
       ]),
       section('Google ドライブ', [
         h('div', { class: 'kv' }, h('span', null, '状態'),

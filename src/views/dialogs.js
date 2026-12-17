@@ -1,5 +1,6 @@
 // 共通ダイアログ：録画完了シート・ドライブ保存・削除確認
-import { h, icon, modal, toast, confirmDialog, fmtClock, fmtMB, fmtDur } from '../util.js';
+import { h, icon, modal, toast, confirmDialog, fmtClock, fmtMB, fmtDur, fill } from '../util.js';
+import { baseFor } from '../naming.js';
 import { cfg, saveCfg } from '../settings.js';
 import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry } from '../library.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
@@ -43,9 +44,9 @@ export function openDriveDialog(e) {
       cfg.gDeleteLocal && e.fromDir ? h('p', { class: 'hint warn' }, '保存できたら PC 側のファイルは削除されます（設定で変更できます）') : null),
     actions: [
       { label: 'キャンセル' },
-      { label: 'ドライブに保存', kind: 'primary', icon: 'drive', onClick: () => {
+      { label: 'ドライブに保存', kind: 'primary', icon: 'drive', onClick: async () => {
         if (!picker.sel.size) { toast('保存するものを選んでください', 'error'); return true; }
-        if (title.value.trim() && title.value !== e.title) renameEntry(e, title.value);
+        if (title.value.trim() && title.value.trim() !== e.title) await renameEntry(e, title.value, { files: !location.hash.startsWith('#/edit/') });
         cfg.gPick = { main: picker.sel.has('main'), sys: picker.sel.has('sys'), mic: picker.sel.has('mic') }; saveCfg();
         uploadEntry(e, new Set(picker.sel))
           .then((ok) => { if (ok) toast(`「${e.title}」をドライブに保存しました`, 'ok'); })
@@ -62,20 +63,24 @@ export function openDriveDialog(e) {
 /** 録画が終わったときのシート */
 export function showFinishSheet(e) {
   const title = h('input', { type: 'text', class: 'input lg', value: e.title, placeholder: '会議名' });
-  const save = () => { if (title.value.trim() && title.value !== e.title) renameEntry(e, title.value); };
+  // 名前を変えたら PC のファイル名も「日時_会議名」に付け替える（終わってから次へ進む）
+  const namePreview = h('span', { class: 'name-preview' });
+  const updName = () => fill(namePreview, 'ファイル名：', h('code', null, baseFor(e.when, title.value.trim() || e.title) + '_p01.' + (filesOfKind(e, 'main')[0]?.name.split('.').pop() || 'mp4')));
+  title.addEventListener('input', updName); updName();
+  const save = async () => { if (title.value.trim() && title.value.trim() !== e.title) await renameEntry(e, title.value, { files: true }); };
   const nMain = filesOfKind(e, 'main').length;
   const summary = h('div', { class: 'finish-summary' },
     h('div', null, h('b', null, fmtClock(e.recMs)), h('span', null, '録画時間')),
     h('div', null, h('b', null, fmtMB(totalSize(e))), h('span', null, '合計サイズ')),
     h('div', null, h('b', null, String(nMain)), h('span', null, nMain > 1 ? 'ファイル（分割）' : 'ファイル')),
     h('div', null, h('b', null, e.fromDir ? 'PC に保存済み' : '未保存'), h('span', null, e.fromDir ? 'フォルダ' : 'まだダウンロードしていません')));
-  const choice = (ic, label, desc, fn, kind = '') => h('button', { class: 'choice ' + kind, onClick: () => { save(); m.close(); fn(); } },
+  const choice = (ic, label, desc, fn, kind = '') => h('button', { class: 'choice ' + kind, onClick: async () => { m.close(); await save(); fn(); } },
     icon(ic, 26), h('span', { class: 'c-label' }, label), h('span', { class: 'c-desc' }, desc));
   const m = modal({
     title: '録画が終わりました',
     wide: true,
     body: h('div', { class: 'finish' },
-      h('label', { class: 'field' }, h('span', null, '会議名'), title),
+      h('label', { class: 'field' }, h('span', null, '会議名'), title, namePreview),
       summary,
       h('p', { class: 'hint' }, 'ドライブには自動で送りません。残したいときだけ保存してください。'),
       h('div', { class: 'choices' },

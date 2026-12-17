@@ -3,7 +3,8 @@ import {
   Output, Mp4OutputFormat, WebMOutputFormat, BufferTarget, StreamTarget, CanvasSource, AudioBufferSource,
   CanvasSink, AudioSampleSink, canEncodeVideo, canEncodeAudio,
 } from 'mediabunny';
-import { log, safeName } from '../util.js';
+import { log } from '../util.js';
+import { baseFor, stripEdit } from '../naming.js';
 import { chunks } from './project.js';
 
 const OUT_SR = 48000;
@@ -226,9 +227,11 @@ async function* audioBlocks(P, pcs, rows) {
   }
 }
 
+/** 書き出しの名前：「日時_会議名_編集」（同じ名前があれば _編集2, _編集3 …）と表示名 */
 export function exportBaseName(P, existing) {
-  const base = safeName(P.entry.title) + '_編集';
-  let name = base, k = 2;
-  while (existing.has(name)) name = base + k++;
-  return name;
+  const e = P.entry;
+  const base = baseFor(e.when, stripEdit(e.title)) + '_編集';
+  let name = base, k = 1;
+  while (existing.has(name)) name = base + ++k;
+  return { base: name, title: stripEdit(e.title) + (k > 1 ? `（編集${k}）` : '（編集）') };
 }

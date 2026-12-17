@@ -10,7 +10,7 @@ export const PRESETS = {
 export const DEFAULTS = {
   // 録画
   preset: 'light', resH: 720, fps: 5, vkbps: 300, akbps: 64, format: 'auto', splitMin: 59,
-  separate: true, useSys: true, useMic: true, micId: '', sysGain: 1, micGain: 1, prefix: '会議',
+  separate: true, useSys: true, useMic: true, micId: '', sysGain: 1, micGain: 1, prefix: '会議', autoName: 'source',
   idleCut: false, idleSec: 60, idleMode: 'both',
   sysWarnSec: 90, micWarnSec: 300, notify: false, beep: false,
   // ドライブ

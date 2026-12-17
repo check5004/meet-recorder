@@ -319,7 +319,7 @@ export function mountEditor(root, base) {
             store.dir ? h('span', { class: 'v' }, icon('folder', 16), store.dir.name || '選んだフォルダ') : h('span', { class: 'v' }, 'ダウンロード'),
             canPickFolder() && !store.dir ? h('button', { class: 'btn sm', onClick: async () => { await chooseDir(); draw(); } }, 'フォルダを選ぶ') : null),
           h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: eo.toDrive, onChange: (e) => { eo.toDrive = e.target.checked; saveCfg(); } }), h('span', null, '書き出したら Google ドライブにも保存する')),
-          h('p', { class: 'hint' }, '元の録画はそのまま残ります。書き出したファイルは「…_編集」としてライブラリに並びます。'));
+          h('p', { class: 'hint' }, '元の録画はそのまま残ります。書き出したファイル名：', h('code', null, exportBaseName(P, new Set(LIB.keys())).base + '_p01.' + (eo.kind === 'video' && P.hasVideo ? 'mp4' : 'm4a'))));
       };
       draw();
       modal({ title: '書き出し', wide: true, body, actions: [{ label: 'キャンセル' }, { label: '書き出す', kind: 'primary', icon: 'export', onClick: () => runExport() }] });
@@ -328,7 +328,7 @@ export function mountEditor(root, base) {
       const eo = cfg.exportOpts;
       const rows = P.rows.filter((r) => r.audio && !P.edits.muted[r.id]).map((r) => ({ id: r.id, gain: P.edits.gains[r.id] ?? 1 }));
       const existing = new Set([...LIB.keys()]);
-      const baseName = exportBaseName(P, existing);
+      const { base: baseName, title: outTitle } = exportBaseName(P, existing);
       const ctrl = new AbortController();
       const bar = h('div', { class: 'pbar lg' }, h('i')), text = h('p', null, '準備中…'), pctT = h('b', { class: 'big-pct' }, '0%');
       const m = modal({ title: '書き出し中', body: h('div', { class: 'exporting' }, pctT, bar, text, h('p', { class: 'hint' }, 'この画面を開いたままにしてください。PC の性能や長さによっては数分かかります。')),
@@ -346,7 +346,7 @@ export function mountEditor(root, base) {
         }, ctrl.signal);
         m.close();
         const files = res.map((r) => ({ name: r.name, kind: r.kind, part: r.part, size: r.size, mime: r.mime, blob: r.blob }));
-        const e2 = await addEntryFromFiles(baseName, files, { fromDir: !!useDir, title: entry.title + '（編集）', durSec: res.filter((r) => r.kind === 'main').reduce((s, r) => s + r.durSec, 0) });
+        const e2 = await addEntryFromFiles(baseName, files, { fromDir: !!useDir, title: outTitle, when: entry.when, durSec: res.filter((r) => r.kind === 'main').reduce((s, r) => s + r.durSec, 0) });
         if (!useDir) for (const r of res) downloadBlob(r.blob, r.name);
         showDone(e2, res);
         if (eo.toDrive) uploadEntry(e2, new Set(['main', ...(eo.separate ? ['sys', 'mic'] : [])])).then(() => toast('ドライブに保存しました', 'ok')).catch((err) => toast(err.message, 'error', 8000));

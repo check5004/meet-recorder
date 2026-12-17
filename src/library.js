@@ -1,5 +1,6 @@
 // 録画の一覧（PC のフォルダ／今回の録画）と、その状態の保存
 import { idb, log, safeName } from './util.js';
+import { parseBase, baseFor } from './naming.js';
 import { store, downloadBlob } from './storage.js';
 import { mediaDuration, thumbnailOf } from './media.js';
 
@@ -11,8 +12,11 @@ const FILE_RE = /^(.+)_p(\d+)(_相手|_自分)?\.(mp4|m4a|webm)$/;
 export const KIND_LABEL = { main: '動画', sys: '相手の声', mic: '自分の声' };
 const mimeFromName = (n) => n.endsWith('.mp4') ? 'video/mp4' : n.endsWith('.m4a') ? 'audio/mp4' : /_(相手|自分)\./.test(n) ? 'audio/webm' : 'video/webm';
 const kindOf = (n) => n.includes('_相手.') ? 'sys' : n.includes('_自分.') ? 'mic' : 'main';
-const dateFromBase = (b) => { const m = b.match(/(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/); return m ? new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; };
-const titleFromBase = (b) => b.replace(/_\d{4}-\d{2}-\d{2}_\d{4}(?=(_編集\d*)?$)/, '').replace(/_編集\d*$/, (m) => ' ' + m.slice(1)) || b;
+const dateFromBase = (b) => parseBase(b).when;
+const titleFromBase = (b) => parseBase(b).title;
+/** ダウンロードやドライブで使う名前（日時_会議名）。ファイル名の土台 base とは別に、今の会議名から作る */
+export const fileStem = (e) => baseFor(e.when, e.title);
+export const outName = (e, f) => fileStem(e) + f.name.slice(e.base.length);
 
 function newEntry(base, extra) {
   return {
@@ -48,8 +52,8 @@ export async function addFinished(rec) {
   return e;
 }
 /** 書き出し結果などを一覧へ追加 */
-export async function addEntryFromFiles(base, files, { fromDir, title, durSec }) {
-  const e = newEntry(base, { files, fromDir, title: title || titleFromBase(base), durSec: durSec || 0, when: new Date(), edited: true });
+export async function addEntryFromFiles(base, files, { fromDir, title, durSec, when }) {
+  const e = newEntry(base, { files, fromDir, title: title || titleFromBase(base), durSec: durSec || 0, when: when || dateFromBase(base) || new Date(), edited: true });
   await loadState(e);
   if (title) e.title = title;
   if (durSec) e.durSec = durSec;
@@ -100,9 +104,50 @@ export const partsOf = (e) => [...new Set(e.files.map((f) => f.part))].sort((a, 
 export const filesOfKind = (e, k) => e.files.filter((f) => f.kind === k).sort((a, b) => a.part - b.part);
 export const totalSize = (e) => e.files.reduce((a, f) => a + f.size, 0);
 
-export function renameEntry(e, title) {
+/**
+ * 名前を変える。files: true なら PC のフォルダ内のファイル名も「日時_新しい名前」に付け替える
+ * （編集画面で開いている録画では files を付けないこと）
+ */
+export async function renameEntry(e, title, { files = false } = {}) {
   // 表示名はそのまま残す（ファイル名にするときだけ safeName をかける）
-  e.title = String(title).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120) || e.title; saveState(e); libChanged(e);
+  const t = String(title).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
+  if (!t) return;
+  e.title = t; saveState(e); libChanged(e);
+  if (files) await renameFiles(e).catch((err) => log('ファイル名を変えられませんでした: ' + err.message));
+}
+
+const IDB_KEYS = ['drv:', 'meta:', 'thumb:', 'edit:', 'ana:'];
+/** PC のファイル名を今の会議名に合わせる。できないとき（古いブラウザ・同名あり・保存中）は何もしない */
+async function renameFiles(e) {
+  const nb = fileStem(e);
+  if (nb === e.base || !e.fromDir || !store.dir || e.state === 'uploading' || LIB.has(nb)) return false;
+  if ((await store.dir.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
+  const plan = [];
+  for (const f of e.files) {
+    const h = await store.dir.getFileHandle(f.name).catch(() => null);
+    if (!h || typeof h.move !== 'function') return false;
+    const to = nb + f.name.slice(e.base.length);
+    if (await store.dir.getFileHandle(to).then(() => true, () => false)) return false;
+    plan.push({ f, h, from: f.name, to });
+  }
+  const done = [];
+  try {
+    for (const p of plan) { await p.h.move(p.to); done.push(p); }
+  } catch (err) {
+    for (const p of done.reverse()) await p.h.move(p.from).catch(() => {});
+    throw err;
+  }
+  const ob = e.base;
+  for (const p of plan) {
+    p.f.name = p.to;
+    for (const m of [e.drive.files, e.drive.pending]) if (m && p.from in m) { m[p.to] = m[p.from]; delete m[p.from]; }
+  }
+  for (const k of IDB_KEYS) { const v = await idb.get(k + ob); if (v != null) { await idb.set(k + nb, v); await idb.del(k + ob); } }
+  LIB.delete(ob); e.base = nb; LIB.set(nb, e);
+  saveState(e);
+  log(`ファイル名を変更: ${ob} → ${nb}`);
+  libChanged();
+  return true;
 }
 export async function deleteEntry(e) {
   if (e.fromDir && store.dir) {
@@ -110,12 +155,12 @@ export async function deleteEntry(e) {
   }
   if (e.thumbUrl) URL.revokeObjectURL(e.thumbUrl);
   LIB.delete(e.base);
-  idb.del('drv:' + e.base); idb.del('meta:' + e.base); idb.del('thumb:' + e.base); idb.del('edit:' + e.base);
+  for (const k of IDB_KEYS) idb.del(k + e.base);
   log('削除: ' + e.title);
   libChanged();
 }
 export async function downloadEntry(e, kinds = new Set(['main'])) {
-  for (const f of e.files.filter((x) => kinds.has(x.kind))) downloadBlob(await fileBlob(e, f), safeName(e.title) + f.name.slice(e.base.length));
+  for (const f of e.files.filter((x) => kinds.has(x.kind))) downloadBlob(await fileBlob(e, f), outName(e, f));
 }
 
 /** 長さ（不明なら計算してキャッシュ） */

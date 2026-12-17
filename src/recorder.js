@@ -1,7 +1,8 @@
 // 録画エンジン：画面・内部音声・マイクを取り込み、MediaRecorder でファイルに書く
 import { cfg, isAudioOnly } from './settings.js';
-import { log, now, safeName, stamp } from './util.js';
+import { log, now } from './util.js';
 import { store, ensureDirPermission, FileSink, DownloadSink } from './storage.js';
+import { baseFor } from './naming.js';
 
 export const R = new EventTarget();
 const emit = (name, detail) => R.dispatchEvent(new CustomEvent(name, { detail }));
@@ -264,11 +265,12 @@ export async function startRecording({ title } = {}) {
     video = buildVideoPipeline(S.videoTrack, outW, outH, cfg.fps, crop);
   }
   const t = now();
-  const name = safeName(title || cfg.prefix);
+  const startedDate = new Date();
+  const name = String(title || cfg.prefix || '会議').trim();
   S.rec = {
-    base: `${name}_${stamp()}`, title: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
+    base: baseFor(startedDate, name), title: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
     mixTrack: S.mixDest.stream.getAudioTracks()[0],
-    seg: null, segNo: 0, recMs: 0, startedAt: t, startedDate: new Date(), state: 'recording', out: [], stopping: false,
+    seg: null, segNo: 0, recMs: 0, startedAt: t, startedDate, state: 'recording', out: [], stopping: false,
     sysTrack: cfg.useSys ? S.sysTrack : null, micTrack: cfg.useMic ? S.micTrack : null,
   };
   S.lastSysSound = S.lastMicSound = S.lastMotion = t; S.sysEver = S.micEver = false;

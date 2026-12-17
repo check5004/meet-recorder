@@ -1,7 +1,8 @@
 // Google ドライブ保存（drive.file 権限・再開可能アップロード）
 import { cfg } from './settings.js';
 import { log, now, sleep, safeName } from './util.js';
-import { fileBlob, saveState, libChanged } from './library.js';
+import { fileBlob, saveState, libChanged, outName } from './library.js';
+import { baseFor, stripEdit } from './naming.js';
 import { store } from './storage.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
@@ -141,7 +142,8 @@ export async function uploadEntry(e, kinds) {
   if (!todo.length) { e.progress = { text: '選んだものはすべてドライブに保存済みです' }; libChanged(e); return; }
   e.isNew = false; e.state = 'uploading'; uploadsRunning++;
   const total = todo.reduce((a, f) => a + f.size, 0); let doneBytes = 0;
-  const title = safeName(e.title);
+  // フォルダ名は「日時_会議名」（編集版も元の録画と同じフォルダに入る）。ファイル名は「日時_会議名（編集）_p01.mp4」
+  const folderName = baseFor(e.when, stripEdit(e.title));
   try {
     e.progress = { text: 'Google に接続しています…', ratio: 0 }; libChanged(e);
     await getToken();
@@ -149,12 +151,12 @@ export async function uploadEntry(e, kinds) {
     let parent = root;
     if (cfg.gPerMeeting) {
       if (e.drive.folderId && await folderAlive(e.drive.folderId)) parent = e.drive.folderId;
-      else { const fo = await findOrCreateFolder(title, root); parent = e.drive.folderId = fo.id; e.drive.folderLink = fo.webViewLink || `https://drive.google.com/drive/folders/${fo.id}`; }
+      else { const fo = await findOrCreateFolder(folderName, root); parent = e.drive.folderId = fo.id; e.drive.folderLink = fo.webViewLink || `https://drive.google.com/drive/folders/${fo.id}`; }
     } else e.drive.folderLink = `https://drive.google.com/drive/folders/${root}`;
     saveState(e);
     for (const f of todo) {
       const blob = await fileBlob(e, f);
-      const driveName = title + f.name.slice(e.base.length);
+      const driveName = outName(e, f);
       const res = await uploadFile(e, f, blob, parent, driveName, (b) => {
         e.progress = { text: `アップロード中 ${driveName}`, ratio: (doneBytes + b) / total, bytes: doneBytes + b, total }; libChanged(e);
       });

@@ -54,7 +54,7 @@ function buildCard(e) {
   const thumb = h('div', { class: 'thumb' });
   const title = h('div', { class: 'title', contentEditable: 'plaintext-only', spellcheck: false, title: 'クリックして名前を変える' });
   title.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); title.blur(); } });
-  title.addEventListener('blur', () => { const v = title.textContent.trim(); if (v && v !== e.title) renameEntry(e, v); else title.textContent = e.title; });
+  title.addEventListener('blur', () => { const v = title.textContent.trim(); if (v && v !== e.title) renameEntry(e, v, { files: true }); else title.textContent = e.title; });
   const meta = h('div', { class: 'meta' });
   const chips = h('div', { class: 'chips' });
   const prog = h('div', { class: 'prog' }, h('div', { class: 'ptext' }), h('div', { class: 'pbar' }, h('i')));

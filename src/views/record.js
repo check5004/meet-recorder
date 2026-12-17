@@ -6,6 +6,7 @@ import {
   sourceInfo, surfaceName, setGains, segBytes, outputSize,
 } from '../recorder.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
+import { autoTitle, baseFor } from '../naming.js';
 
 const MODES = [
   { id: 'tab', surface: 'browser', icon: 'tab', label: 'Meet のタブ', desc: '相手の声だけをきれいに録れる', badge: 'おすすめ' },
@@ -44,7 +45,13 @@ function syncPreview() {
 function renderSetup(refs, rerender) {
   const info = sourceInfo();
   const audioOnly = isAudioOnly();
-  const name = h('input', { type: 'text', class: 'input xl', placeholder: '会議名（例：週次定例）', value: meetingName, onInput: (e) => { meetingName = e.target.value; } });
+  // 会議名が空なら、録っているタブ／ウィンドウの名前から自動で付ける
+  const auto = autoTitle(info);
+  const namePreview = h('div', { class: 'name-preview' });
+  const updName = () => fill(namePreview, '保存名：', h('code', null, `${baseFor(new Date(), meetingName.trim() || auto)}_p01.${audioOnly ? 'm4a' : 'mp4'}`),
+    meetingName.trim() ? null : h('span', { class: 'hint' }, info?.live && auto !== (cfg.prefix || '会議') ? '（空欄なので、録っている画面の名前を使います）' : '（会議名を入れると分かりやすくなります）'));
+  const name = h('input', { type: 'text', class: 'input xl', placeholder: `会議名（空欄なら「${auto}」）`, value: meetingName, onInput: (e) => { meetingName = e.target.value; updName(); } });
+  updName();
 
   // --- 1. 何を録る ---
   const tiles = h('div', { class: 'tiles' }, MODES.map((m) => h('button', {
@@ -116,7 +123,7 @@ function renderSetup(refs, rerender) {
   const recBtn = h('button', { class: 'rec-btn', disabled: !ready, onClick: async () => {
     const missing = checks.filter((c) => c[0] === false || c[0] === undefined).map((c) => c[1]);
     if (missing.length && !(await confirmDialog('このまま録画しますか？', missing.join('\n'), '録画を始める'))) return;
-    const ok = await startRecording({ title: meetingName.trim() || cfg.prefix });
+    const ok = await startRecording({ title: meetingName.trim() || autoTitle(sourceInfo()) });
     if (!ok) toast('録画を始められませんでした。ログを確認してください', 'error');
   } }, h('span', { class: 'rb-dot' }), h('span', null, '録画開始'));
   const bar = h('div', { class: 'rec-bar' },
@@ -125,7 +132,7 @@ function renderSetup(refs, rerender) {
     h('div', { class: 'hint' }, ready ? (allOk ? '準備ができました' : '注意があります（このままでも録画できます）') : '先に「何を録る？」を選んでください'));
 
   return h('div', { class: 'page record' },
-    h('header', { class: 'page-head' }, h('h1', null, '新しい録画'), name),
+    h('header', { class: 'page-head' }, h('h1', null, '新しい録画'), h('div', { class: 'name-box' }, name, namePreview)),
     h('div', { class: 'setup-grid' }, card1, card2, card3),
     bar);
 }
