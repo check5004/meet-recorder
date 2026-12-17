@@ -17,7 +17,7 @@ import { openDriveDialog } from './dialogs.js';
 export function mountEditor(root, base) {
   if (!base || !LIB.has(base)) return mountPicker(root, base);
   const entry = LIB.get(base);
-  let P = null, player = null, tl = null, abort = new AbortController(), alive = true, offKeys = null, offP = null;
+  let offFs = null, P = null, player = null, tl = null, abort = new AbortController(), alive = true, offKeys = null, offP = null;
   const loading = h('div', { class: 'center-load' }, h('div', { class: 'spinner' }), h('p', null, '読み込み中…'));
   root.append(loading);
 
@@ -55,7 +55,20 @@ export function mountEditor(root, base) {
       h('button', { class: 'icon-btn', title: '10 秒戻る（Shift+←）', onClick: () => player.seek(player.currentTime - 10) }, icon('skipBack')),
       btnPlay,
       h('button', { class: 'icon-btn', title: '10 秒進む（Shift+→）', onClick: () => player.seek(player.currentTime + 10) }, icon('skipFwd')),
-      timeText, h('div', { class: 'grow' }), skip);
+      timeText, h('div', { class: 'grow' }), skip,
+      P.hasVideo ? h('button', { class: 'icon-btn fs-btn', title: '大きく表示（F・ダブルクリック）', onClick: () => toggleFull() }, icon('expand')) : null);
+    // 表示枠に合わせて、画面の実ピクセルで描き直す（見切れ・ぼやけ防止）
+    const ro = new ResizeObserver(([en]) => player?.setBox(en.contentRect.width, en.contentRect.height));
+    ro.observe(pvBox);
+    pvBox.addEventListener('dblclick', () => toggleFull());
+    const toggleFull = () => {
+      const el = pvBox.parentElement;
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+      else el.requestFullscreen?.().catch(() => {});
+    };
+    const onFs = () => { const b = transport.querySelector('.fs-btn'); if (b) fill(b, icon(document.fullscreenElement ? 'shrink' : 'expand')); };
+    document.addEventListener('fullscreenchange', onFs);
+    offFs = () => { ro.disconnect(); document.removeEventListener('fullscreenchange', onFs); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); };
 
     // ---------- サイドパネル ----------
     const tabs = [
@@ -182,6 +195,7 @@ export function mountEditor(root, base) {
       else if (k === '+' || k === '=') tl.zoom(1.6);
       else if (k === '-') tl.zoom(1 / 1.6);
       else if (k === '0') tl.fit();
+      else if ((k === 'f' || k === 'F') && !e.ctrlKey && !e.metaKey) toggleFull();
       else if (k === 'Home') player.seek(0);
       else if (k === 'End') player.seek(P.duration);
       else if (k === 'Escape') { tl.sel = null; tl.selCut = tl.selSplit = -1; tl.invalidate(); tl.dispatchEvent(new Event('select')); }
@@ -371,7 +385,7 @@ export function mountEditor(root, base) {
   }
 
   return () => {
-    alive = false; abort.abort(); offKeys?.(); offP?.();
+    alive = false; abort.abort(); offKeys?.(); offP?.(); offFs?.();
     player?.destroy(); tl?.destroy(); if (P) closeProject(P);
   };
 }

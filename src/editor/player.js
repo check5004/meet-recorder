@@ -111,11 +111,28 @@ export class Player extends EventTarget {
       }
     } catch (e) { if (token === this.token) console.warn('video', e); }
   }
-  draw(src) {
+  /** 表示枠の大きさ（CSS ピクセル）。枠に収まる大きさで、画面の実ピクセルに合わせて高品質に縮小して描く */
+  setBox(w, h) {
+    this.boxW = Math.max(1, w); this.boxH = Math.max(1, h);
+    if (this.last) this.draw(this.last, true);
+  }
+  draw(src, redraw = false) {
     const c = this.canvas, ctx = this.ctx;
     const sw = src.width, sh = src.height;
-    if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; }
-    ctx.drawImage(src, 0, 0);
+    if (!redraw) {
+      // 縮小し直し用に最後のフレームを持っておく（CanvasSink のキャンバスは使い回されるので複製）
+      if (!this.lastC || this.lastC.width !== sw || this.lastC.height !== sh) { this.lastC = new OffscreenCanvas(sw, sh); this.lastCtx = this.lastC.getContext('2d'); }
+      this.lastCtx.drawImage(src, 0, 0); this.last = this.lastC;
+    }
+    const bw = this.boxW || sw, bh = this.boxH || sh;
+    const s = Math.min(bw / sw, bh / sh);               // 枠に収まる表示倍率
+    const cssW = Math.max(1, Math.floor(sw * s)), cssH = Math.max(1, Math.floor(sh * s));
+    const dpr = window.devicePixelRatio || 1;
+    const pw = Math.min(sw, Math.round(cssW * dpr)), ph = Math.min(sh, Math.round(cssH * dpr)); // 元より大きくはしない
+    if (c.width !== pw || c.height !== ph) { c.width = pw; c.height = ph; ctx.imageSmoothingQuality = 'high'; }
+    if (c.style.width !== cssW + 'px') { c.style.width = cssW + 'px'; c.style.height = cssH + 'px'; }
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(this.last, 0, 0, pw, ph);
   }
   async drawStill(t) {
     const req = ++this.stillReq;

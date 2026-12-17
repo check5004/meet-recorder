@@ -129,7 +129,7 @@ async function renderOne(P, ch, o, name, onSec, signal) {
   let vsrc = null, canvas = null, cctx = null, W = 0, H = 0;
   if (o.video) {
     ({ w: W, h: H } = outSizeFor(P, o.resH));
-    canvas = new OffscreenCanvas(W, H); cctx = canvas.getContext('2d', { alpha: false });
+    canvas = new OffscreenCanvas(W, H); cctx = canvas.getContext('2d', { alpha: false }); cctx.imageSmoothingQuality = 'high';
     vsrc = new CanvasSource(canvas, { codec: o.codecs.v, bitrate: (o.vkbps || 600) * 1000, keyFrameInterval: 5 });
     output.addVideoTrack(vsrc);
   }

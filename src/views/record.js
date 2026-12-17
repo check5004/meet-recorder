@@ -35,6 +35,8 @@ export function mountRecord(root) {
   R.addEventListener('devices', render);
   const offStore = onStore(render);
   render();
+  // マイクは自動で接続する（初回だけブラウザの許可が出ます）。拒否されたら何度も聞かない
+  if (cfg.useMic && S.micTrack?.readyState !== 'live' && !S.micAutoTried) { S.micAutoTried = true; connectMic(); }
   return () => { R.removeEventListener('change', render); R.removeEventListener('tick', onTick); R.removeEventListener('devices', render); offStore(); };
 }
 function syncPreview() {
@@ -92,7 +94,14 @@ function renderSetup(refs, rerender) {
       h('button', { class: 'btn sm', onClick: async () => { const r = await pickSystemAudio(); if (r === 'noaudio') toast('音声が付いていませんでした。「画面全体」を選び、「システム音声を共有」を ON にしてください', 'error', 8000); } }, '相手の声だけ取り直す')),
     (v) => { cfg.useSys = v; saveCfg(); rerender(); }, 'sysGain');
   const micRow = audioRow(refs, 'mic', '自分の声', 'マイク', cfg.useMic, micOk, micOk ? (S.micTrack.label || '接続中') : '未接続',
-    h('div', { class: 'fix' }, micSel, micOk ? null : h('button', { class: 'btn sm', onClick: connectMic }, 'マイクに接続')),
+    h('div', { class: 'fix' }, micOk ? null : h('div', { class: 'mic-alert' },
+        icon('warn', 18),
+        h('span', null, S.micError === 'NotAllowedError'
+          ? 'マイクが許可されていません。アドレスバー左のアイコン（サイト情報）→「マイク」を「許可」にしてから押してください。'
+          : S.micError === 'NotFoundError' ? 'マイクが見つかりません。つないでから押してください。'
+          : 'このままだと自分の声が録音されません。'),
+        h('button', { class: 'btn primary', onClick: connectMic }, icon('mic', 16), 'マイクに接続')),
+      micSel),
     (v) => { cfg.useMic = v; saveCfg(); if (v && !S.micTrack) connectMic(); rerender(); }, 'micGain');
   const sep = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.separate, onChange: (e) => { cfg.separate = e.target.checked; saveCfg(); rerender(); } }),
     h('span', null, '相手の声・自分の声を', h('b', null, '別ファイルでも'), '残す（編集で音量を個別に調整できます）'));

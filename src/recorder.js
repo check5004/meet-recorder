@@ -168,9 +168,11 @@ export async function connectMic() {
     });
   } catch (e) {
     log('マイクに接続できませんでした: ' + e.name + ' ' + e.message);
+    S.micError = e.name;
     S.micStream = null; S.micTrack = null; attachAudio('mic', null); emit('change');
     return false;
   }
+  S.micError = '';
   S.micTrack = S.micStream.getAudioTracks()[0];
   S.micTrack.addEventListener('ended', () => { log('マイクが切断されました'); emit('change'); });
   attachAudio('mic', S.micTrack);
@@ -201,6 +203,7 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
   if (!('MediaStreamTrackProcessor' in window && 'MediaStreamTrackGenerator' in window)) {
     log('この環境では範囲の切り抜きが使えないため、全体を縮小して録画します');
     const t = srcTrack.clone();
+    try { t.contentHint = 'detail'; } catch {}
     t.applyConstraints({ width: { max: outW }, height: { max: outH }, frameRate: { max: fps } }).catch(() => {});
     return { track: t, stop: () => t.stop() };
   }
@@ -208,6 +211,8 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
   const generator = new MediaStreamTrackGenerator({ kind: 'video' });
   const canvas = new OffscreenCanvas(outW, outH);
   const ctx = canvas.getContext('2d', { alpha: false });
+  // 縮小するときに文字がつぶれないよう、高品質の補間を使う（既定の low だと 2 倍以上の縮小で文字がにじむ）
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const small = new OffscreenCanvas(32, 18);
   const sctx = small.getContext('2d', { willReadFrequently: true });
   let prev = null, lastOut = -Infinity, lastSample = -Infinity, stopped = false;
@@ -240,6 +245,8 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
       } catch (e) { try { frame.close(); } catch {} if (!stopped) log('映像処理エラー: ' + e.message); }
     },
   });
+  // 「文字や細部を優先」とエンコーダーに伝える（動きより解像感を優先してビットレートを配分）
+  try { generator.contentHint = 'detail'; } catch {}
   processor.readable.pipeThrough(ts).pipeTo(generator.writable).catch(() => {});
   return { track: generator, stop: () => { stopped = true; try { generator.stop(); } catch {} } };
 }
@@ -248,6 +255,9 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
 export async function startRecording({ title } = {}) {
   if (S.rec) return false;
   ensureAC();
+  // マイクの押し忘れ対策：つながっていなければ、録画の前にもう一度つなぐ
+  if (cfg.useMic && S.micTrack?.readyState !== 'live') await connectMic();
+  if (S.rec) return false;
   const audioOnly = isAudioOnly();
   if (!audioOnly && (!S.videoTrack || S.videoTrack.readyState !== 'live')) { log('録画するものが選ばれていません'); return false; }
   if (cfg.useMic && !S.micTrack) await connectMic();

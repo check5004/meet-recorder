@@ -2,7 +2,9 @@
 import { h, icon, fmtDur, clamp, fill } from '../util.js';
 import { ENV_RATE, commit, setMix } from './project.js';
 
-const RULER = 28, ROW_H = { video: 64, audio: 50 }, MINI = 34;
+const RULER = 28, MINI = 34;
+// 画面の高さが低いときは行を詰めて、プレビューを大きく残す
+const rowH = (id) => (window.innerHeight < 820 ? (id === 'video' ? 48 : 36) : (id === 'video' ? 64 : 50));
 const STEPS = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 
 export class Timeline extends EventTarget {
@@ -30,7 +32,7 @@ export class Timeline extends EventTarget {
   invalidate() { this.dirty = true; }
   get rowsLayout() {
     let y = RULER; const out = [];
-    for (const r of this.P.rows) { const hh = r.id === 'video' ? ROW_H.video : ROW_H.audio; out.push({ ...r, y, h: hh }); y += hh; }
+    for (const r of this.P.rows) { const hh = rowH(r.id); out.push({ ...r, y, h: hh }); y += hh; }
     return out;
   }
   get contentH() { return this.rowsLayout.reduce((a, r) => a + r.h, RULER); }
