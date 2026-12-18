@@ -11,6 +11,7 @@ import { mountEditor } from './views/editor.js';
 import { mountSettings } from './views/settings.js';
 import { showFinishSheet } from './views/dialogs.js';
 import { initPWA } from './pwa.js';
+import { initDebugLog, stateLine, exportLogs } from './debuglog.js';
 
 const NAV = [
   { id: 'record', label: '録画', icon: 'record' },
@@ -88,6 +89,7 @@ function updateBadge() {
 }
 
 async function init() {
+  initDebugLog();
   buildShell();
   await initStorage();
   startTicker();
@@ -110,8 +112,8 @@ async function init() {
   if (!navigator.mediaDevices?.getDisplayMedia) problems.push('画面の取り込み');
   if (!('MediaRecorder' in window)) problems.push('録画');
   if (!('VideoEncoder' in window)) problems.push('編集の書き出し');
+  if (problems.length) log('使えない機能: ' + problems.join('・'), 'warn');
   if (problems.length) toast(`このブラウザでは ${problems.join('・')} が使えません。Chrome か Edge の最新版で開いてください。`, 'error', 12000);
-  log('起動しました');
-  if (DEBUG) window.__mr = { S, R, cfg, LIB, store, setSysTrack, scanFolder };
+  if (DEBUG) window.__mr = { S, R, cfg, LIB, store, setSysTrack, scanFolder, stateLine, exportLogs };
 }
 init();

@@ -174,7 +174,7 @@ export async function uploadEntry(e, kinds) {
   } catch (err) {
     e.state = 'error';
     e.progress = { text: err.message, error: true, code: err.code };
-    log('ドライブ保存エラー: ' + err.message);
+    log('ドライブ保存エラー: ' + err.message, 'error');
     throw err;
   } finally {
     uploadsRunning--;

@@ -233,7 +233,7 @@ function renderRecording(refs) {
       refs.state, refs.clock, refs.sub,
       h('div', { class: 'rec-actions' },
         h('button', { class: 'btn xl', onClick: togglePause }, icon(rec.state === 'manual' ? 'play' : 'pause', 20), rec.state === 'manual' ? '再開' : '一時停止'),
-        h('button', { class: 'btn xl danger', disabled: rec.stopping, onClick: stopRecording }, icon('stop', 20), rec.stopping ? '保存中…' : '停止して保存'),
+        h('button', { class: 'btn xl danger', disabled: rec.stopping, onClick: () => stopRecording('停止ボタン') }, icon('stop', 20), rec.stopping ? '保存中…' : '停止して保存'),
         h('button', { class: 'btn xl ghost', onClick: openMini, title: '常に手前に出る小窓で、音量と警告を確認できます' }, icon('pip', 20), '小窓モニター'))),
     refs.warn,
     h('div', { class: 'rec-grid' },

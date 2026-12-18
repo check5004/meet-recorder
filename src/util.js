@@ -69,16 +69,108 @@ export function safeName(s) { return (s || '').replace(/[\\/:*?"<>|\n\r\t]/g, '_
 export function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // ---------- ログ ----------
+// 画面のログ欄に出すほか、IndexedDB にも残す（再読み込み・クラッシュ・ブラウザの再起動のあとでも原因を追えるように）
+// level: 'debug'（詳しい状態）| 'info' | 'warn' | 'error'
 const LOGS = [];
 const logListeners = new Set();
-export function log(msg) {
-  const line = `[${new Date().toLocaleTimeString('ja-JP')}] ${msg}`;
-  LOGS.push(line); if (LOGS.length > 500) LOGS.shift();
-  console.log('[会議レコーダー]', msg);
-  logListeners.forEach((f) => f(line));
+const LV = { debug: 'D', info: 'I', warn: 'W', error: 'E' };
+export const LOG_SESSION = Date.now().toString(36);
+const p3 = (n) => String(n).padStart(3, '0');
+const hms = (d) => `${p2(d.getHours())}:${p2(d.getMinutes())}:${p2(d.getSeconds())}`;
+/** 書き出し用の 1 行（日付・ミリ秒・レベル付き） */
+export function fmtLogEntry(e) {
+  const d = new Date(e.t);
+  return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${hms(d)}.${p3(d.getMilliseconds())} [${LV[e.l] || 'I'}] ${e.m}`;
 }
-export function getLogs() { return LOGS.slice(); }
+/** 画面のログ欄用の 1 行 */
+const fmtShort = (e) => `[${hms(new Date(e.t))}]${e.l === 'info' ? '' : ' ' + ({ debug: '·', warn: '⚠', error: '✖' }[e.l] || '')} ${e.m}`;
+export function log(msg, level = 'info') {
+  const e = { t: Date.now(), s: LOG_SESSION, l: LV[level] ? level : 'info', m: String(msg) };
+  LOGS.push(e); if (LOGS.length > 2000) LOGS.shift();
+  (e.l === 'error' ? console.error : e.l === 'warn' ? console.warn : e.l === 'debug' ? console.debug : console.log)('[会議レコーダー]', e.m);
+  logQueue.push(e);
+  if (e.l === 'error' || e.l === 'warn') flushLogs(); else if (!flushTimer) flushTimer = setTimeout(flushLogs, 2000);
+  const line = fmtShort(e);
+  logListeners.forEach((f) => f(line, e));
+}
+export const dlog = (msg) => log(msg, 'debug');
+export function getLogs() { return LOGS.map(fmtShort); }
 export function onLog(f) { logListeners.add(f); return () => logListeners.delete(f); }
+
+let logQueue = [], flushTimer = 0, logStoreOk = true;
+// ログは設定などとは別のデータベースに置く（既存のデータベースの版を上げると、開いたままの古い画面があるときに止まるため）
+let ldbp = null, ldbConn = null;
+function logDb() {
+  return ldbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('meetRecorderLogs', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('logs', { autoIncrement: true });
+    r.onsuccess = () => { ldbConn = r.result; r.result.onversionchange = () => { r.result.close(); ldbp = null; ldbConn = null; }; res(r.result); };
+    r.onerror = () => { ldbp = null; rej(r.error); };
+    r.onblocked = () => { ldbp = null; rej(new Error('blocked')); };
+  });
+}
+export async function flushLogs() {
+  clearTimeout(flushTimer); flushTimer = 0;
+  if (!logQueue.length || !logStoreOk) return;
+  const batch = logQueue; logQueue = [];
+  try {
+    // 開いていればすぐ書く（ページを閉じる直前でも書き込みが間に合うように、await を挟まない）
+    const d = ldbConn || await logDb();
+    await new Promise((res) => { const tx = d.transaction('logs', 'readwrite'); const os = tx.objectStore('logs'); batch.forEach((e) => os.add(e)); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; });
+  } catch (err) { logStoreOk = false; console.warn('[会議レコーダー] ログを保存できません', err); }
+}
+// ページを閉じる直前は IndexedDB の書き込みが間に合わないことがあるので、localStorage に退避して次の起動で取り込む
+const STASH_KEY = 'meetRecorder.logStash';
+export function stashLogs() {
+  if (!logQueue.length) return;
+  try {
+    const prev = JSON.parse(localStorage.getItem(STASH_KEY) || '[]');
+    localStorage.setItem(STASH_KEY, JSON.stringify(prev.concat(logQueue).slice(-500)));
+    logQueue = []; clearTimeout(flushTimer); flushTimer = 0;
+  } catch {}
+}
+export function restoreStashedLogs() {
+  try {
+    const st = JSON.parse(localStorage.getItem(STASH_KEY) || '[]');
+    localStorage.removeItem(STASH_KEY);
+    if (st.length) { logQueue = st.concat(logQueue); flushLogs(); }
+  } catch {}
+}
+const LOG_KEEP_DAYS = 14, LOG_KEEP_MAX = 50_000;
+/** 古いログを消す（14 日より前・5 万行を超えた分） */
+export async function pruneLogs() {
+  try {
+    const d = await logDb();
+    const cutoff = Date.now() - LOG_KEEP_DAYS * 86400_000;
+    await new Promise((res) => {
+      const tx = d.transaction('logs', 'readwrite'); const os = tx.objectStore('logs');
+      const cr = os.count();
+      cr.onsuccess = () => {
+        let extra = cr.result - LOG_KEEP_MAX;
+        os.openCursor().onsuccess = (ev) => {
+          const c = ev.target.result; if (!c) return;
+          if (extra > 0 || c.value.t < cutoff) { c.delete(); extra--; c.continue(); }
+        };
+      };
+      tx.oncomplete = res; tx.onerror = res; tx.onabort = res;
+    });
+  } catch {}
+}
+/** 残っているログ（古い順）。sinceMs を渡すとそれ以降だけ */
+export async function readStoredLogs(sinceMs = 0) {
+  await flushLogs();
+  try {
+    const d = await logDb();
+    return await new Promise((res) => {
+      const r = d.transaction('logs').objectStore('logs').getAll();
+      r.onsuccess = () => res(r.result.filter((e) => e.t >= sinceMs)); r.onerror = () => res([]);
+    });
+  } catch { return LOGS.filter((e) => e.t >= sinceMs); }
+}
+export async function clearStoredLogs() {
+  logQueue = []; LOGS.length = 0;
+  try { const d = await logDb(); await new Promise((res) => { const tx = d.transaction('logs', 'readwrite'); tx.objectStore('logs').clear(); tx.oncomplete = res; tx.onerror = res; }); } catch {}
+}
 
 // ---------- IndexedDB（小さなキー・バリュー） ----------
 let dbp = null;

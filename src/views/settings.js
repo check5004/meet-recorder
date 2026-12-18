@@ -1,12 +1,12 @@
 // 設定画面
-import { h, icon, toast, getLogs, onLog, fill } from '../util.js';
+import { h, icon, toast, getLogs, onLog, fill, confirmDialog, clearStoredLogs } from '../util.js';
+import { exportLogs, APP_VERSION } from '../debuglog.js';
 import { cfg, saveCfg, PRESETS, applyPreset } from '../settings.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
 import { pwa } from '../pwa.js';
 import { pickMime } from '../recorder.js';
 
-const VERSION = '2.0.0';
 
 export function mountSettings(root) {
   const page = h('div', { class: 'page settings' });
@@ -55,12 +55,19 @@ export function mountSettings(root) {
           h('a', { href: 'https://github.com/check5004/meet-recorder#readme', target: '_blank', rel: 'noopener' }, '使い方'), ' を見てください。'),
       ]),
       section('アプリ', [
-        h('div', { class: 'kv' }, h('span', null, 'バージョン'), h('span', { class: 'v' }, VERSION + (pwa.installed ? '（インストール版）' : ''))),
+        h('div', { class: 'kv' }, h('span', null, 'バージョン'), h('span', { class: 'v' }, APP_VERSION + (pwa.installed ? '（インストール版）' : ''))),
         pwa.canInstall ? h('button', { class: 'btn primary', onClick: () => pwa.install() }, icon('install', 16), 'アプリとしてインストール') : null,
         pwa.updateReady ? h('button', { class: 'btn primary', onClick: () => pwa.applyUpdate() }, icon('refresh', 16), '新しいバージョンに更新') : null,
         h('p', { class: 'hint' }, 'インストールするとスタートメニューから専用ウィンドウで起動でき、オフラインでも録画・編集できます。'),
       ]),
-      section('ログ', [h('pre', { class: 'log' }, getLogs().join('\n'))]),
+      section('ログ', [
+        h('p', { class: 'hint' }, '録画の開始・停止の理由、1 分ごとの録画の状態、エラーや音声・画面の途切れを記録しています（この PC のブラウザ内に 14 日分）。録画が勝手に止まったなどの不具合のときは「ログを保存」で .txt を書き出して送ってください。会議の音声や画面の中身は記録しません。'),
+        h('div', { class: 'log-btns' },
+          h('button', { class: 'btn primary sm', onClick: () => exportLogs(3).then((n) => toast('ダウンロードに保存しました: ' + n, 'ok')).catch((e) => toast('保存できませんでした: ' + e.message, 'error')) }, icon('download', 16), 'ログを保存（直近 3 日）'),
+          h('button', { class: 'btn sm', onClick: () => exportLogs(14).then((n) => toast('ダウンロードに保存しました: ' + n, 'ok')).catch((e) => toast('保存できませんでした: ' + e.message, 'error')) }, '14 日分'),
+          h('button', { class: 'btn sm', onClick: async () => { if (await confirmDialog('ログを消しますか？', 'この PC に残っているログをすべて消します。', '消す', true)) { await clearStoredLogs(); render(); } } }, 'ログを消す')),
+        h('pre', { class: 'log' }, getLogs().join('\n')),
+      ]),
     );
     const lg = page.querySelector('.log'); if (lg) lg.scrollTop = lg.scrollHeight;
   };
