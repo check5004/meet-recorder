@@ -243,12 +243,30 @@ select.input { padding-right: 26px; }
 
 /* ---------- ライブラリ ---------- */
 .library .page-head .input[type=search] { width: 220px; }
-.folder-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
+.folder-chip { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; background: none; border: 1px solid transparent; border-radius: 8px; padding: 5px 8px; cursor: pointer; font: inherit; font-size: 13px; }
+.folder-chip .fopen { color: var(--mute); font-size: 12px; }
+.folder-chip:hover { color: var(--ink); border-color: var(--line2); background: var(--panel2); }
 .lib-list { display: flex; flex-direction: column; gap: 10px; }
 .lib-card { display: grid; grid-template-columns: 176px 1fr auto; gap: 16px; align-items: center; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; transition: border-color .12s; }
 .lib-card:hover { border-color: var(--line2); }
 .lib-card.new { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .thumb { aspect-ratio: 16/9; border-radius: 9px; background: #000 center/cover no-repeat; display: grid; place-items: center; color: var(--mute); }
+button.thumb { position: relative; width: 100%; padding: 0; border: none; cursor: pointer; font: inherit; }
+.thumb-play { position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; opacity: 0; transition: opacity .12s; pointer-events: none; }
+button.thumb:hover .thumb-play, button.thumb:focus-visible .thumb-play { opacity: 1; }
+button.thumb:hover { box-shadow: 0 0 0 2px var(--accent); }
+/* ファイルを開く（アプリ内プレーヤー） */
+.player-stage { background: #000; border-radius: 10px; overflow: hidden; display: grid; place-items: center; min-height: 120px; }
+.player-stage video { display: block; width: 100%; max-height: min(60vh, 520px); background: #000; }
+.player-audio { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px; color: var(--sub); width: 100%; }
+.player-audio audio { width: min(520px, 100%); }
+.player-stage .alert { margin: 16px; }
+.player-name { margin: 8px 0 10px; font-size: 12.5px; color: var(--sub); word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
+.open-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.open-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line2); background: var(--panel2); color: inherit; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; white-space: pre; }
+.open-item:hover { background: var(--panel3); }
+.open-item.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.open-item .oi-size { color: var(--sub); font-size: 12px; }
 .lib-card .body { min-width: 0; }
 .lib-card .title { font-size: 16px; font-weight: 700; outline: none; border-radius: 6px; padding: 1px 4px; margin-left: -4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-card .title:hover { background: var(--panel2); }
