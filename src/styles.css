@@ -369,3 +369,11 @@ select.input { padding-right: 26px; }
 .btn.warn-btn:hover:not(:disabled) { background: rgba(245,158,11,.22); }
 .finish-summary > div.warn b { color: #fcd34d; }
 .finish-foot { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* 録画中の取り込み元の切り替え */
+.src-switch { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.src-switch .src-name.ng { color: var(--warn); }
+.src-switch .sw-label { font-size: 12.5px; font-weight: 600; color: var(--sub); margin-top: 2px; }
+.src-switch .sw-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.src-switch .hint { margin: 0; }
+.src-switch .hint.ok { color: #86efac; display: flex; align-items: center; gap: 4px; }
