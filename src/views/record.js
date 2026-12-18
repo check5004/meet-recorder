@@ -3,10 +3,11 @@ import { h, icon, $, toast, modal, confirmDialog, fmtClock, fmtMB, clamp, fill }
 import { cfg, saveCfg, PRESETS, applyPreset, isAudioOnly, estimateMBPerHour } from '../settings.js';
 import {
   R, S, pickDisplay, pickSystemAudio, connectMic, listMics, startRecording, stopRecording, togglePause,
-  sourceInfo, surfaceName, setGains, segBytes, outputSize,
+  sourceInfo, surfaceName, setGains, segBytes, outputSize, setRecTitle,
 } from '../recorder.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { autoTitle, baseFor } from '../naming.js';
+import { titleBox } from './titlebox.js';
 
 const MODES = [
   { id: 'tab', surface: 'browser', icon: 'tab', label: 'Meet のタブ', desc: '相手の声だけをきれいに録れる', badge: 'おすすめ' },
@@ -18,6 +19,19 @@ let mode = localStorage.getItem('meetRecorder.mode') || 'tab';
 let meetingName = '';
 const preview = h('video', { class: 'src-preview', muted: true, playsInline: true, autoplay: true });
 let mini = null;
+// 会議名の入力欄は準備画面と録画中で同じものを使い回す（描き直しても入力中の文字・フォーカス・候補が消えないように）
+let nameBox = null, nameFor = undefined, onName = null;
+function getNameBox() {
+  if (!nameBox) nameBox = titleBox({
+    value: meetingName,
+    getAuto: () => { const a = autoTitle(sourceInfo()); return a !== (cfg.prefix || '会議') ? a : null; },
+    onInput: (v) => { if (S.rec) setRecTitle(v); else meetingName = v; onName?.(); },
+  });
+  // 録画の開始／終了で中身を切り替える
+  const want = S.rec || null;
+  if (nameFor !== want) { nameFor = want; nameBox.setValue(want ? want.title : meetingName); }
+  return nameBox;
+}
 
 const pct = (db) => clamp((db + 60) / 60 * 100, 0, 100);
 const dbText = (db) => isFinite(db) ? `${db.toFixed(0)} dB` : '—';
@@ -26,7 +40,9 @@ export function mountRecord(root) {
   const refs = {};
   const render = () => {
     refs.meters = [];
-    fill(root, S.rec ? renderRecording(refs) : renderSetup(refs, render));
+    const nb = getNameBox(), st = nb.saveState();
+    fill(root, S.rec ? renderRecording(refs, nb) : renderSetup(refs, render, nb));
+    nb.restoreState(st);
     syncPreview();
   };
   const onTick = () => updateLive(refs);
@@ -37,14 +53,14 @@ export function mountRecord(root) {
   render();
   // マイクは自動で接続する（初回だけブラウザの許可が出ます）。拒否されたら何度も聞かない
   if (cfg.useMic && S.micTrack?.readyState !== 'live' && !S.micAutoTried) { S.micAutoTried = true; connectMic(); }
-  return () => { R.removeEventListener('change', render); R.removeEventListener('tick', onTick); R.removeEventListener('devices', render); offStore(); };
+  return () => { nameBox?.close(); onName = null; R.removeEventListener('change', render); R.removeEventListener('tick', onTick); R.removeEventListener('devices', render); offStore(); };
 }
 function syncPreview() {
   if (preview.srcObject !== S.display) { preview.srcObject = S.display; preview.play().catch(() => {}); }
 }
 
 // ============ 準備 ============
-function renderSetup(refs, rerender) {
+function renderSetup(refs, rerender, nb) {
   const info = sourceInfo();
   const audioOnly = isAudioOnly();
   // 会議名が空なら、録っているタブ／ウィンドウの名前から自動で付ける
@@ -52,7 +68,9 @@ function renderSetup(refs, rerender) {
   const namePreview = h('div', { class: 'name-preview' });
   const updName = () => fill(namePreview, '保存名：', h('code', null, `${baseFor(new Date(), meetingName.trim() || auto)}_p01.${audioOnly ? 'm4a' : 'mp4'}`),
     meetingName.trim() ? null : h('span', { class: 'hint' }, info?.live && auto !== (cfg.prefix || '会議') ? '（空欄なので、録っている画面の名前を使います）' : '（会議名を入れると分かりやすくなります）'));
-  const name = h('input', { type: 'text', class: 'input xl', placeholder: `会議名（空欄なら「${auto}」）`, value: meetingName, onInput: (e) => { meetingName = e.target.value; updName(); } });
+  nb.setPlaceholder(`会議名（空欄なら「${auto}」）`);
+  const name = nb.el;
+  onName = updName;
   updName();
 
   // --- 1. 何を録る ---
@@ -216,8 +234,21 @@ function openCropEditor() {
 }
 
 // ============ 録画中 ============
-function renderRecording(refs) {
+function renderRecording(refs, nb) {
   const rec = S.rec;
+  // 会議名：録画中でも変えられる。ファイルは止めたときに新しい名前へ付け替える
+  nb.setPlaceholder(`会議名（空欄なら「${rec.title0}」）`);
+  const namePreview = h('div', { class: 'name-preview' });
+  const ext = rec.audioOnly ? 'm4a' : 'mp4';
+  const updName = () => {
+    const nb2 = baseFor(rec.startedDate, rec.title);
+    fill(namePreview, '保存名：', h('code', null, `${nb2}_p01.${ext}`),
+      nb2 !== rec.base ? h('span', { class: 'hint' }, rec.useDir ? '（停止したときにこの名前に付け替えます）' : '（保存するときにこの名前になります）') : null);
+  };
+  onName = updName;
+  updName();
+  const nameRow = h('div', { class: 'rec-name' }, h('div', { class: 'name-box' },
+    h('div', { class: 'rec-name-label' }, icon('edit', 14), '会議名（録画中でも変えられます）'), nb.el, namePreview));
   const paused = rec.state !== 'recording';
   refs.clock = h('div', { class: 'big-clock' }, fmtClock(rec.recMs));
   refs.sub = h('div', { class: 'rec-sub' });
@@ -230,6 +261,7 @@ function renderRecording(refs) {
   };
   return h('div', { class: 'page recording' },
     h('div', { class: 'rec-hero' },
+      nameRow,
       refs.state, refs.clock, refs.sub,
       h('div', { class: 'rec-actions' },
         h('button', { class: 'btn xl', onClick: togglePause }, icon(rec.state === 'manual' ? 'play' : 'pause', 20), rec.state === 'manual' ? '再開' : '一時停止'),
