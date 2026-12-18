@@ -243,9 +243,19 @@ navigator.mediaDevices?.addEventListener?.('devicechange', () => emit('devices')
 
 // ---------------- 映像の加工（切り抜き・縮小・fps・動き検出） ----------------
 const even = (x) => Math.max(2, Math.round(x / 2) * 2);
+/**
+ * 録画ファイルの映像の大きさ。
+ * 範囲指定なし：選んだものの形に関係なく、画質設定の横長 16:9（720p なら 1280×720）に固定する。
+ *   録画中に縦長のウィンドウ → 横長の画面のように切り替えても、あとの映像が小さくならないように。
+ *   縦長や小さいウィンドウは、この枠いっぱいに収めて左右（上下）に黒い余白を付ける。
+ * 範囲指定あり：指定した範囲の形のまま（画質設定の大きさまで縮小）。
+ */
 export function outputSize(sw, sh, crop, resH) {
-  let cw = sw, ch = sh;
-  if (crop) { cw = crop.w * sw; ch = crop.h * sh; }
+  if (!crop) {
+    const short = resH || Math.max(1080, Math.min(Math.max(sw, sh * 16 / 9) * 9 / 16, 2160));
+    return { w: even(short * 16 / 9), h: even(short) };
+  }
+  const cw = crop.w * sw, ch = crop.h * sh;
   const maxShort = resH || Infinity, maxLong = resH ? resH * 16 / 9 : Infinity;
   const s = Math.min(1, maxLong / Math.max(cw, ch), maxShort / Math.min(cw, ch));
   return { w: even(cw * s), h: even(ch * s) };
