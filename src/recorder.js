@@ -1,6 +1,6 @@
 // 録画エンジン：画面・内部音声・マイクを取り込み、MediaRecorder でファイルに書く
 import { cfg, isAudioOnly } from './settings.js';
-import { log, now } from './util.js';
+import { log, dlog, now, fmtClock } from './util.js';
 import { store, ensureDirPermission, chooseDir, FileSink, DownloadSink } from './storage.js';
 import { baseFor } from './naming.js';
 
@@ -8,6 +8,16 @@ export const R = new EventTarget();
 const emit = (name, detail) => R.dispatchEvent(new CustomEvent(name, { detail }));
 
 const SOUND_DB = -50;
+
+/** トラックの状態変化（ミュート・終了）をログに残す */
+function watchTrack(track, name) {
+  if (!track || track.__watched) return;
+  track.__watched = true;
+  const st = () => (S.rec ? `（録画 ${fmtClock(S.rec.recMs)}）` : '');
+  track.addEventListener('mute', () => dlog(`${name}: ミュートになりました${st()}`));
+  track.addEventListener('unmute', () => dlog(`${name}: ミュート解除${st()}`));
+  track.addEventListener('ended', () => log(`${name}: トラックが終了しました${st()}`, S.rec ? 'warn' : 'info'));
+}
 const MOTION_SAMPLE_US = 1_000_000;
 
 export const S = {
@@ -58,6 +68,8 @@ export function ensureAC() {
     // 切り替えたときにトラックが終わって別ファイルが止まるので、ここを通して途切れないようにする
     S.sysOut = S.ac.createMediaStreamDestination();
     S.micOut = S.ac.createMediaStreamDestination();
+    dlog(`音声処理を開始: ${S.ac.sampleRate}Hz 状態=${S.ac.state}`);
+    S.ac.addEventListener('statechange', () => log(`音声処理の状態: ${S.ac.state}${S.rec ? '（録画中）' : ''}`, S.ac.state === 'running' ? 'debug' : 'warn'));
   }
   if (S.ac.state === 'suspended') S.ac.resume().catch(() => {});
   return S.ac;
@@ -91,7 +103,8 @@ export function setSysTrack(track, from) {
   S.sysTrack = track || null; S.sysFrom = track ? from : '';
   attachAudio('sys', S.sysTrack);
   if (track) {
-    track.addEventListener('ended', () => { log('内部音声の取り込みが終了しました'); emit('change'); });
+    track.addEventListener('ended', () => { log('内部音声の取り込みが終了しました', S.rec ? 'warn' : 'info'); emit('change'); });
+    watchTrack(track, '内部音声');
     log(`内部音声: ${SYS_FROM[from] || from}`);
   }
   S.lastSysSound = now(); S.sysEver = false;
@@ -118,6 +131,7 @@ export async function pickDisplay(surface) {
   S.videoTrack = stream.getVideoTracks()[0];
   try { S.videoTrack.contentHint = 'detail'; } catch {}
   S.videoTrack.addEventListener('ended', onVideoEnded);
+  watchTrack(S.videoTrack, '映像');
   if (old) {
     old.getVideoTracks().forEach((t) => t.stop());
     const oldA = old.getAudioTracks()[0];
@@ -150,7 +164,7 @@ function switchRecordingSource() {
     // 切り抜き処理が使えない環境：差し替えられないので、新しい映像で次のファイルに進む
     const oldVideo = rec.video;
     rec.video = buildVideoPipeline(S.videoTrack, rec.outW, rec.outH, cfg.fps, null);
-    rotateSegment().then(() => oldVideo.stop());
+    rotateSegment('映像の切り替え').then(() => oldVideo.stop());
     log('映像を切り替えたので、次のファイルに進みます');
   }
 }
@@ -160,8 +174,8 @@ export function setRecordingCrop() {
   if (rec?.video?.setCrop) rec.video.setCrop(S.cropOn ? S.crop : null);
 }
 function onVideoEnded() {
-  log('画面の取り込みが終了しました（共有停止）');
-  if (S.rec && !S.rec.audioOnly) { log('録画を終了して保存します'); stopRecording(); }
+  log('画面の取り込みが終了しました（共有停止）', S.rec ? 'warn' : 'info');
+  if (S.rec && !S.rec.audioOnly) { log('録画を終了して保存します'); stopRecording('画面の共有が終了した'); }
   emit('change');
 }
 export function sourceInfo() {
@@ -204,14 +218,15 @@ export async function connectMic() {
       audio: { deviceId: cfg.micId ? { exact: cfg.micId } : undefined, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
     });
   } catch (e) {
-    log('マイクに接続できませんでした: ' + e.name + ' ' + e.message);
+    log('マイクに接続できませんでした: ' + e.name + ' ' + e.message, 'warn');
     S.micError = e.name;
     S.micStream = null; S.micTrack = null; attachAudio('mic', null); emit('change');
     return false;
   }
   S.micError = '';
   S.micTrack = S.micStream.getAudioTracks()[0];
-  S.micTrack.addEventListener('ended', () => { log('マイクが切断されました'); emit('change'); });
+  S.micTrack.addEventListener('ended', () => { log('マイクが切断されました', S.rec ? 'warn' : 'info'); emit('change'); });
+  watchTrack(S.micTrack, 'マイク');
   attachAudio('mic', S.micTrack);
   S.lastMicSound = now(); S.micEver = false;
   log('マイク: ' + (S.micTrack.label || '既定'));
@@ -237,7 +252,7 @@ export function outputSize(sw, sh, crop, resH) {
 }
 function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
   if (!('MediaStreamTrackProcessor' in window && 'MediaStreamTrackGenerator' in window)) {
-    log('この環境では範囲の切り抜きが使えないため、全体を縮小して録画します');
+    log('この環境では範囲の切り抜きが使えないため、全体を縮小して録画します', 'warn');
     const t = srcTrack.clone();
     try { t.contentHint = 'detail'; } catch {}
     t.applyConstraints({ width: { max: outW }, height: { max: outH }, frameRate: { max: fps } }).catch(() => {});
@@ -288,11 +303,11 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
     cur = src;
     for (;;) {
       let r;
-      try { r = await reader.read(); } catch { break; }
-      if (r.done) break;
+      try { r = await reader.read(); } catch (e) { if (cur === src && !stopped) log('映像の読み取りエラー: ' + e.message, 'error'); break; }
+      if (r.done) { if (cur === src && !stopped) log('映像の入力が途切れました（取り込み元が終了）', 'warn'); break; }
       if (cur !== src || stopped) { r.value.close(); break; }
       try { await handle(r.value, src); }
-      catch (e) { try { r.value.close(); } catch {} if (stopped || e.message === 'stopped') break; log('映像処理エラー: ' + e.message); }
+      catch (e) { try { r.value.close(); } catch {} if (stopped || e.message === 'stopped') break; log('映像処理エラー: ' + e.message, 'error'); }
     }
     reader.cancel().catch(() => {});
   }
@@ -317,10 +332,10 @@ export async function startRecording({ title } = {}) {
   if (cfg.useMic && S.micTrack?.readyState !== 'live') await connectMic();
   if (S.rec) return false;
   const audioOnly = isAudioOnly();
-  if (!audioOnly && (!S.videoTrack || S.videoTrack.readyState !== 'live')) { log('録画するものが選ばれていません'); return false; }
+  if (!audioOnly && (!S.videoTrack || S.videoTrack.readyState !== 'live')) { log('録画するものが選ばれていません', 'warn'); return false; }
   if (cfg.useMic && !S.micTrack) await connectMic();
   const useDir = store.dir ? await ensureDirPermission() : false;
-  if (store.dir && !useDir) log('保存先フォルダの許可がないため、ダウンロード保存にします');
+  if (store.dir && !useDir) log('保存先フォルダの許可がないため、ダウンロード保存にします', 'warn');
 
   const vMime = audioOnly ? '' : pickMime('video');
   const aMime = pickMime('audio');
@@ -357,14 +372,19 @@ function startSegment(rec) {
     const sink = rec.useDir ? new FileSink(store.dir, name) : new DownloadSink(name, mime, false);
     let mr;
     try { mr = new MediaRecorder(stream, { mimeType: mime, ...opts }); }
-    catch (e) { log(`録画を開始できません(${suffix || '本体'}): ${e.message}`); return; }
+    catch (e) { log(`録画を開始できません(${suffix || '本体'}): ${e.message}`, 'error'); return; }
+    const label = `${suffix || '本体'} p${no}`;
     const done = new Promise((res) => mr.addEventListener('stop', res));
-    mr.addEventListener('dataavailable', (e) => { if (e.data && e.data.size) sink.write(e.data); });
-    mr.addEventListener('error', (e) => log(`録画エラー(${suffix || '本体'}): ${e.error?.message || e}`));
+    const entry = { mr, sink, name, kind: suffix === '_相手' ? 'sys' : suffix === '_自分' ? 'mic' : 'main', part: rec.segNo, mime, lastData: 0 };
+    mr.addEventListener('dataavailable', (e) => { if (e.data && e.data.size) { entry.lastData = now(); sink.write(e.data); } });
+    mr.addEventListener('error', (e) => log(`録画エラー(${label}): ${e.error?.name || ''} ${e.error?.message || e}`, 'error'));
+    mr.addEventListener('start', () => dlog(`MediaRecorder 開始(${label}) ${mr.mimeType} 映像${mr.videoBitsPerSecond || 0}bps 音声${mr.audioBitsPerSecond || 0}bps`));
+    mr.addEventListener('stop', () => dlog(`MediaRecorder 停止(${label}) ${(sink.bytes / 1048576).toFixed(1)}MB`));
+    for (const t of stream.getTracks()) t.addEventListener('ended', () => { if (mr.state !== 'inactive') log(`録画中の${t.kind === 'video' ? '映像' : '音声'}トラックが終了しました(${label})`, 'warn'); });
     mr.start(1000);
     if (rec.state !== 'recording') { try { mr.pause(); } catch {} }
-    const kind = suffix === '_相手' ? 'sys' : suffix === '_自分' ? 'mic' : 'main';
-    seg.recs.push({ mr, sink, done: done.then(() => sink.close()), name, kind, part: rec.segNo, mime });
+    entry.done = done.then(() => sink.close());
+    seg.recs.push(entry);
   };
   const ab = cfg.akbps * 1000;
   if (rec.audioOnly) mk(new MediaStream([rec.mixTrack]), rec.aMime, { audioBitsPerSecond: ab }, '');
@@ -384,25 +404,31 @@ async function endSegment(seg, rec) {
     if (!r.sink.bytes) continue;
     rec.out.push({ name: r.name, kind: r.kind, part: r.part, size: r.sink.bytes, mime: r.mime.split(';')[0], blob: r.sink.blob || null });
   }
-  log(`保存: ${seg.recs.map((r) => r.name).join(', ')}`);
+  log(`保存: ${seg.recs.map((r) => `${r.name}(${(r.sink.bytes / 1048576).toFixed(1)}MB${r.sink.err ? ' 書込エラーあり' : ''})`).join(', ')}`);
 }
-async function rotateSegment() {
+async function rotateSegment(reason) {
   const rec = S.rec; if (!rec || rec.rotating) return;
   rec.rotating = true;
+  log(`次のファイルに進みます（${reason}）。経過 ${fmtClock(rec.recMs)}・ファイル${rec.seg?.no} は ${fmtClock(rec.seg?.recMs || 0)}`);
   const old = rec.seg;
   rec.seg = startSegment(rec); // 先に次を始めてから前を閉じる
   await endSegment(old, rec);
   rec.rotating = false;
   emit('change');
 }
-export async function stopRecording() {
+/** reason: 止めた理由（ログ用。ボタン・共有終了など） */
+export async function stopRecording(reason = '不明') {
   const rec = S.rec; if (!rec || rec.stopping) return;
   rec.stopping = true;
+  if (typeof reason !== 'string') reason = '不明';
+  log(`録画停止の要求: ${reason}（経過 ${fmtClock(rec.recMs)}・実時間 ${fmtClock(now() - rec.startedAt)}・ファイル${rec.seg?.no}）`);
+  // 原因が分からないときのために、どこから呼ばれたかも残す
+  if (reason === '不明') dlog('停止の呼び出し元:\n' + (new Error().stack || ''));
   emit('change');
   while (rec.rotating) await new Promise((r) => setTimeout(r, 50));
   await endSegment(rec.seg, rec);
   rec.video?.stop();
-  log(`録画終了（${Math.round(rec.recMs / 1000)} 秒）`);
+  log(`録画終了（${Math.round(rec.recMs / 1000)} 秒・${rec.out.length} ファイル）`);
   S.rec = null;
   emit('change');
   emit('finished', rec);
@@ -462,8 +488,9 @@ function alarm(W, t) {
     if (cfg.notify && fresh.length && 'Notification' in window && Notification.permission === 'granted') {
       try { new Notification('会議レコーダー：音声の警告', { body: fresh.map((w) => w[2]).join('\n'), tag: 'meetrec', renotify: true }); } catch {}
     }
-    for (const w of fresh) log('警告: ' + w[2]);
+    for (const w of fresh) log('警告: ' + w[2], w[0] === 'red' ? 'error' : 'warn');
   }
+  for (const k of S.warnKeys) if (!keys.has(k)) dlog('警告が解消: ' + k);
   S.warnKeys = keys;
 }
 function beep(n) {
@@ -479,6 +506,8 @@ function beep(n) {
 // ---------------- 定期処理 ----------------
 function tick() {
   const t = now();
+  // 定期処理（200ms ごと）が長く止まっていたら記録する（PC のスリープ・ブラウザの省電力など）
+  if (t - S.lastTick > 5000) log(`定期処理が ${((t - S.lastTick) / 1000).toFixed(1)} 秒止まっていました${S.rec ? '（録画中）' : ''}`, S.rec ? 'warn' : 'debug');
   const dt = Math.min(t - S.lastTick, 2000); S.lastTick = t;
   S.lvl.sys = (S.sysNode && S.sysTrack?.readyState === 'live') ? dbOf(S.sysAn) : -Infinity;
   S.lvl.mic = (S.micNode && S.micTrack?.readyState === 'live') ? dbOf(S.micAn) : -Infinity;
@@ -494,7 +523,7 @@ function tick() {
       if (idle && rec.state === 'recording') setPaused(true, 'idle');
       else if (!idle && rec.state === 'idle') setPaused(false);
     } else if (rec.state === 'idle') setPaused(false);
-    if (cfg.splitMin > 0 && rec.seg && rec.seg.recMs >= cfg.splitMin * 60_000 && !rec.rotating) rotateSegment();
+    if (cfg.splitMin > 0 && rec.seg && rec.seg.recMs >= cfg.splitMin * 60_000 && !rec.rotating) rotateSegment(`${cfg.splitMin} 分ごとの分割`);
   }
   S.warnings = computeWarnings(t);
   alarm(S.warnings, t);
@@ -505,5 +534,6 @@ export function startTicker() {
     const src = 'let h=null;onmessage=e=>{clearInterval(h);h=setInterval(()=>postMessage(0),e.data)}';
     const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
     w.onmessage = tick; w.postMessage(200);
-  } catch { setInterval(tick, 200); }
+    dlog('定期処理: Worker のタイマーで動かします');
+  } catch (e) { setInterval(tick, 200); log('定期処理: Worker が使えないため通常のタイマーで動かします（裏に回ると遅れます）: ' + e.message, 'warn'); }
 }

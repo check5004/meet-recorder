@@ -353,6 +353,7 @@ select.input { padding-right: 26px; }
 /* ---------- 設定 ---------- */
 .settings .card { margin-bottom: 14px; max-width: 860px; }
 .log { background: #070a0f; color: #b6c2d4; border-radius: 8px; padding: 10px; font: 12px/1.5 Consolas, monospace; max-height: 260px; overflow: auto; white-space: pre-wrap; margin: 0; }
+.log-btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 
 /* ---------- 保存名のプレビュー ---------- */
 .name-box { flex: 1; min-width: 260px; max-width: 640px; display: flex; flex-direction: column; gap: 6px; }

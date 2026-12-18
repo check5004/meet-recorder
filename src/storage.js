@@ -1,5 +1,5 @@
 // 保存先フォルダ（File System Access）と書き込み
-import { idb, log, now } from './util.js';
+import { idb, log, dlog, now } from './util.js';
 
 export const store = { dir: null, candidate: null };
 const listeners = new Set();
@@ -32,7 +32,7 @@ export async function chooseDir({ forceNew = false, candidateOnly = false } = {}
     emit();
     return d;
   } catch (e) {
-    if (e.name !== 'AbortError') log('フォルダを選べませんでした: ' + e.message);
+    if (e.name !== 'AbortError') log('フォルダを選べませんでした: ' + e.message, 'warn');
     return null;
   }
 }
@@ -53,7 +53,7 @@ export class FileSink {
     this.q = (async () => { this.fh = await dir.getFileHandle(name, { create: true }); this.w = await this.fh.createWritable(); })();
     this.q.catch((e) => this.fail(e));
   }
-  fail(e) { if (!this.err) { this.err = e; log(`書き込みエラー(${this.name}): ${e.message}`); } }
+  fail(e) { if (!this.err) { this.err = e; log(`書き込みエラー(${this.name}): ${e.name} ${e.message}`, 'error'); } }
   write(blob) {
     this.bytes += blob.size;
     this.q = this.q.then(async () => {
@@ -62,6 +62,7 @@ export class FileSink {
       if (now() - this.lastCp > CHECKPOINT_MS) {
         this.lastCp = now(); await this.w.close();
         this.w = await this.fh.createWritable({ keepExistingData: true }); await this.w.seek(this.pos);
+        dlog(`途中保存(${this.name}): ${(this.pos / 1048576).toFixed(1)}MB`);
       }
     }).catch((e) => this.fail(e));
   }
