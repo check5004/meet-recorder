@@ -54,6 +54,10 @@ export function ensureAC() {
     S.micG = S.ac.createGain(); S.micG.gain.value = cfg.micGain; S.micG.connect(S.mixDest);
     S.sysAn = S.ac.createAnalyser(); S.sysAn.fftSize = 2048;
     S.micAn = S.ac.createAnalyser(); S.micAn.fftSize = 2048;
+    // 「_相手」「_自分」の別ファイル用の出口。元のトラックを直接録ると、録画中に画面やマイクを
+    // 切り替えたときにトラックが終わって別ファイルが止まるので、ここを通して途切れないようにする
+    S.sysOut = S.ac.createMediaStreamDestination();
+    S.micOut = S.ac.createMediaStreamDestination();
   }
   if (S.ac.state === 'suspended') S.ac.resume().catch(() => {});
   return S.ac;
@@ -66,7 +70,7 @@ function attachAudio(kind, track) {
   S[kind + 'Node'] = null;
   if (!track) return;
   const node = S.ac.createMediaStreamSource(new MediaStream([track]));
-  node.connect(S[kind + 'An']); node.connect(S[kind + 'G']);
+  node.connect(S[kind + 'An']); node.connect(S[kind + 'G']); node.connect(S[kind + 'Out']);
   S[kind + 'Node'] = node;
 }
 const fbuf = new Float32Array(2048);
@@ -77,18 +81,20 @@ function dbOf(an) {
   return rms > 0 ? 20 * Math.log10(rms) : -Infinity;
 }
 
+const SYS_FROM = { holder: '画面全体のシステム音声', display: '選んだ画面/タブの音声', kept: '前に選んだ画面/タブの音声（続けて使います）' };
+/** from: 'display'（今の映像と一緒に取った音）| 'holder'（音だけ別に取った）| 'kept'（映像を切り替えたあとも前の音を使い続ける） */
 export function setSysTrack(track, from) {
-  if (S.sysTrack && S.sysTrack !== track && S.sysFrom === 'holder' && from !== 'holder') {
-    S.sysHolder?.getTracks().forEach((t) => t.stop()); S.sysHolder = null;
+  // 音だけを持っているストリーム（holder / kept）は、別の音に替えるときに止める
+  if (S.sysHolder && !(track && S.sysHolder.getAudioTracks().includes(track))) {
+    S.sysHolder.getTracks().forEach((t) => t.stop()); S.sysHolder = null;
   }
   S.sysTrack = track || null; S.sysFrom = track ? from : '';
   attachAudio('sys', S.sysTrack);
   if (track) {
     track.addEventListener('ended', () => { log('内部音声の取り込みが終了しました'); emit('change'); });
-    log(`内部音声: ${from === 'holder' ? '画面全体のシステム音声' : '選んだ画面/タブの音声'}`);
+    log(`内部音声: ${SYS_FROM[from] || from}`);
   }
   S.lastSysSound = now(); S.sysEver = false;
-  if (S.rec && cfg.useSys) S.rec.sysTrack = S.sysTrack;
   emit('change');
 }
 
@@ -106,21 +112,52 @@ export async function pickDisplay(surface) {
   let stream;
   try { stream = await navigator.mediaDevices.getDisplayMedia(opts); }
   catch (e) { log('画面の選択を取り消しました: ' + e.name); return false; }
-  if (S.display) {
-    S.display.getTracks().forEach((t) => t.stop());
-    if (S.sysFrom === 'display') setSysTrack(null, '');
-  }
+  const a = stream.getAudioTracks()[0];
+  const old = S.display;
   S.display = stream;
   S.videoTrack = stream.getVideoTracks()[0];
   try { S.videoTrack.contentHint = 'detail'; } catch {}
   S.videoTrack.addEventListener('ended', onVideoEnded);
-  const a = stream.getAudioTracks()[0];
+  if (old) {
+    old.getVideoTracks().forEach((t) => t.stop());
+    const oldA = old.getAudioTracks()[0];
+    if (a || S.sysTrack !== oldA) oldA?.stop();
+    // 録画中に「音なし」のウィンドウ等へ切り替えたときは、相手の声が消えないよう前の音を取り続ける
+    else if (S.rec && oldA?.readyState === 'live') { S.sysHolder = new MediaStream([oldA]); S.sysFrom = 'kept'; log('内部音声: 新しい画面に音がないので、前の音を続けて使います'); }
+    else { oldA?.stop(); if (S.sysFrom === 'display') setSysTrack(null, ''); }
+  }
   if (a) setSysTrack(a, 'display');
   const st = S.videoTrack.getSettings();
   log(`映像: ${surfaceName(st.displaySurface)} ${st.width}x${st.height}「${S.videoTrack.label}」音声: ${a ? 'あり' : 'なし'}`);
   S.crop = null;
+  S.cropOn = false;
+  // 録画中なら、録画を止めずに映像の取り込み元だけを差し替える
+  if (S.rec && !S.rec.audioOnly) switchRecordingSource();
   emit('change');
   return true;
+}
+
+/** 録画中の映像の取り込み元を、いま選ばれている S.videoTrack に差し替える（同じファイルに続けて書く） */
+function switchRecordingSource() {
+  const rec = S.rec;
+  S.videoTrack.applyConstraints({ frameRate: { max: Math.max(cfg.fps, 5) } }).catch(() => {});
+  rec.switches++;
+  if (rec.video.setSource) {
+    rec.video.setCrop(null);
+    rec.video.setSource(S.videoTrack);
+    log('録画を続けたまま、映像を切り替えました');
+  } else {
+    // 切り抜き処理が使えない環境：差し替えられないので、新しい映像で次のファイルに進む
+    const oldVideo = rec.video;
+    rec.video = buildVideoPipeline(S.videoTrack, rec.outW, rec.outH, cfg.fps, null);
+    rotateSegment().then(() => oldVideo.stop());
+    log('映像を切り替えたので、次のファイルに進みます');
+  }
+}
+/** 録画中に範囲（切り抜き）を変える。crop=null で全体 */
+export function setRecordingCrop() {
+  const rec = S.rec;
+  if (rec?.video?.setCrop) rec.video.setCrop(S.cropOn ? S.crop : null);
 }
 function onVideoEnded() {
   log('画面の取り込みが終了しました（共有停止）');
@@ -177,7 +214,6 @@ export async function connectMic() {
   S.micTrack.addEventListener('ended', () => { log('マイクが切断されました'); emit('change'); });
   attachAudio('mic', S.micTrack);
   S.lastMicSound = now(); S.micEver = false;
-  if (S.rec && cfg.useMic) S.rec.micTrack = S.micTrack;
   log('マイク: ' + (S.micTrack.label || '既定'));
   emit('change');
   return true;
@@ -207,48 +243,68 @@ function buildVideoPipeline(srcTrack, outW, outH, fps, crop) {
     t.applyConstraints({ width: { max: outW }, height: { max: outH }, frameRate: { max: fps } }).catch(() => {});
     return { track: t, stop: () => t.stop() };
   }
-  const processor = new MediaStreamTrackProcessor({ track: srcTrack });
+  // 出口（generator）は録画のあいだずっと同じ。入口（取り込み元）は録画中に差し替えられる
   const generator = new MediaStreamTrackGenerator({ kind: 'video' });
+  const writer = generator.writable.getWriter();
   const canvas = new OffscreenCanvas(outW, outH);
   const ctx = canvas.getContext('2d', { alpha: false });
   // 縮小するときに文字がつぶれないよう、高品質の補間を使う（既定の low だと 2 倍以上の縮小で文字がにじむ）
   ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   const small = new OffscreenCanvas(32, 18);
   const sctx = small.getContext('2d', { willReadFrequently: true });
-  let prev = null, lastOut = -Infinity, lastSample = -Infinity, stopped = false;
+  let prev = null, lastOut = -Infinity, lastSample = -Infinity, stopped = false, cur = null;
   const minGap = 1e6 / fps * 0.9;
-  const ts = new TransformStream({
-    transform(frame, controller) {
-      try {
-        const t = frame.timestamp;
-        if (t - lastOut < minGap) { frame.close(); return; }
-        lastOut = t;
-        const fw = frame.displayWidth, fh = frame.displayHeight;
-        let sx = 0, sy = 0, sw = fw, sh = fh;
-        if (crop) { sx = Math.round(crop.x * fw); sy = Math.round(crop.y * fh); sw = Math.max(2, Math.round(crop.w * fw)); sh = Math.max(2, Math.round(crop.h * fh)); }
-        const s = Math.min(outW / sw, outH / sh), dw = sw * s, dh = sh * s;
-        ctx.fillStyle = '#000'; ctx.fillRect(0, 0, outW, outH);
-        ctx.drawImage(frame, sx, sy, sw, sh, (outW - dw) / 2, (outH - dh) / 2, dw, dh);
-        frame.close();
-        controller.enqueue(new VideoFrame(canvas, { timestamp: t }));
-        if (t - lastSample >= MOTION_SAMPLE_US) {
-          lastSample = t;
-          sctx.drawImage(canvas, 0, 0, 32, 18);
-          const d = sctx.getImageData(0, 0, 32, 18).data;
-          if (prev) {
-            let diff = 0;
-            for (let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prev[i]) + Math.abs(d[i + 1] - prev[i + 1]) + Math.abs(d[i + 2] - prev[i + 2]);
-            if (diff / (32 * 18 * 3) > 1.5) S.lastMotion = now();
-          }
-          prev = d;
-        }
-      } catch (e) { try { frame.close(); } catch {} if (!stopped) log('映像処理エラー: ' + e.message); }
-    },
-  });
+
+  async function handle(frame, src) {
+    // 取り込み元を替えたとき、時刻が前より戻っていたら続きになるようずらす（録画の時刻は必ず進める）
+    if (src.off === null) src.off = frame.timestamp < lastOut ? lastOut + minGap - frame.timestamp : 0;
+    const t = frame.timestamp + src.off;
+    if (t - lastOut < minGap) { frame.close(); return; }
+    lastOut = t;
+    const fw = frame.displayWidth, fh = frame.displayHeight;
+    let sx = 0, sy = 0, sw = fw, sh = fh;
+    if (crop) { sx = Math.round(crop.x * fw); sy = Math.round(crop.y * fh); sw = Math.max(2, Math.round(crop.w * fw)); sh = Math.max(2, Math.round(crop.h * fh)); }
+    const s = Math.min(outW / sw, outH / sh), dw = sw * s, dh = sh * s;
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, outW, outH);
+    ctx.drawImage(frame, sx, sy, sw, sh, (outW - dw) / 2, (outH - dh) / 2, dw, dh);
+    frame.close();
+    const out = new VideoFrame(canvas, { timestamp: t });
+    try { await writer.write(out); } catch { try { out.close(); } catch {} throw new Error('stopped'); }
+    if (t - lastSample >= MOTION_SAMPLE_US) {
+      lastSample = t;
+      sctx.drawImage(canvas, 0, 0, 32, 18);
+      const d = sctx.getImageData(0, 0, 32, 18).data;
+      if (prev) {
+        let diff = 0;
+        for (let i = 0; i < d.length; i += 4) diff += Math.abs(d[i] - prev[i]) + Math.abs(d[i + 1] - prev[i + 1]) + Math.abs(d[i + 2] - prev[i + 2]);
+        if (diff / (32 * 18 * 3) > 1.5) S.lastMotion = now();
+      }
+      prev = d;
+    }
+  }
+  async function pump(track) {
+    const reader = new MediaStreamTrackProcessor({ track }).readable.getReader();
+    const src = { reader, off: lastOut === -Infinity ? 0 : null };
+    cur = src;
+    for (;;) {
+      let r;
+      try { r = await reader.read(); } catch { break; }
+      if (r.done) break;
+      if (cur !== src || stopped) { r.value.close(); break; }
+      try { await handle(r.value, src); }
+      catch (e) { try { r.value.close(); } catch {} if (stopped || e.message === 'stopped') break; log('映像処理エラー: ' + e.message); }
+    }
+    reader.cancel().catch(() => {});
+  }
+  pump(srcTrack);
   // 「文字や細部を優先」とエンコーダーに伝える（動きより解像感を優先してビットレートを配分）
   try { generator.contentHint = 'detail'; } catch {}
-  processor.readable.pipeThrough(ts).pipeTo(generator.writable).catch(() => {});
-  return { track: generator, stop: () => { stopped = true; try { generator.stop(); } catch {} } };
+  return {
+    track: generator,
+    setSource(track) { const old = cur; cur = null; old?.reader.cancel().catch(() => {}); pump(track); },
+    setCrop(c) { crop = c; },
+    stop: () => { stopped = true; cur?.reader.cancel().catch(() => {}); try { generator.stop(); } catch {} },
+  };
 }
 
 // ---------------- 録画 ----------------
@@ -283,7 +339,7 @@ export async function startRecording({ title } = {}) {
     base: baseFor(startedDate, name), title: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
     mixTrack: S.mixDest.stream.getAudioTracks()[0],
     seg: null, segNo: 0, recMs: 0, startedAt: t, startedDate, state: 'recording', out: [], stopping: false,
-    sysTrack: cfg.useSys ? S.sysTrack : null, micTrack: cfg.useMic ? S.micTrack : null,
+    switches: 0,
   };
   S.lastSysSound = S.lastMicSound = S.lastMotion = t; S.sysEver = S.micEver = false;
   log(`録画開始: ${audioOnly ? '音声のみ' : `${outW}x${outH} ${cfg.fps}fps ${cfg.vkbps}kbps`} 形式=${vMime || aMime} 保存=${useDir ? 'フォルダ' : 'ダウンロード'}${cfg.splitMin > 0 ? ` 分割=${cfg.splitMin}分` : ''}`);
@@ -315,8 +371,8 @@ function startSegment(rec) {
   else mk(new MediaStream([rec.video.track, rec.mixTrack]), rec.vMime, { videoBitsPerSecond: cfg.vkbps * 1000, audioBitsPerSecond: ab, videoKeyFrameIntervalDuration: 5_000 }, '');
   if (cfg.separate) {
     const sepAb = Math.min(ab, 96_000);
-    if (rec.sysTrack?.readyState === 'live') mk(new MediaStream([rec.sysTrack]), rec.aMime, { audioBitsPerSecond: sepAb }, '_相手');
-    if (rec.micTrack?.readyState === 'live') mk(new MediaStream([rec.micTrack]), rec.aMime, { audioBitsPerSecond: sepAb }, '_自分');
+    if (cfg.useSys && S.sysTrack?.readyState === 'live') mk(new MediaStream([S.sysOut.stream.getAudioTracks()[0]]), rec.aMime, { audioBitsPerSecond: sepAb }, '_相手');
+    if (cfg.useMic && S.micTrack?.readyState === 'live') mk(new MediaStream([S.micOut.stream.getAudioTracks()[0]]), rec.aMime, { audioBitsPerSecond: sepAb }, '_自分');
   }
   log(`ファイル ${seg.no} 番目を開始`);
   return seg;
