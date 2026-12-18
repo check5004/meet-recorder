@@ -250,7 +250,7 @@ function renderRecording(refs) {
 function updateLive(refs) {
   for (const m of refs.meters || []) {
     const v = S.lvl[m.kind];
-    m.bar.style.width = pct(v) + '%';
+    m.bar.style.setProperty('--v', pct(v) + '%');
     m.db.textContent = dbText(v);
   }
   const rec = S.rec;
