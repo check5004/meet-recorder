@@ -3,7 +3,7 @@ import { h, icon, $, toast, modal, confirmDialog, fmtClock, fmtMB, clamp, fill }
 import { cfg, saveCfg, PRESETS, applyPreset, isAudioOnly, estimateMBPerHour } from '../settings.js';
 import {
   R, S, pickDisplay, pickSystemAudio, connectMic, listMics, startRecording, stopRecording, togglePause,
-  sourceInfo, surfaceName, setGains, segBytes, outputSize, setRecTitle,
+  sourceInfo, surfaceName, setGains, segBytes, outputSize, setRecTitle, setRecordingCrop,
 } from '../recorder.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { autoTitle, baseFor } from '../naming.js';
@@ -106,7 +106,7 @@ function renderSetup(refs, rerender, nb) {
     h('option', { value: '' }, '既定のマイク'));
   listMics().then((ms) => { for (const d of ms) micSel.append(h('option', { value: d.deviceId }, d.label || 'マイク')); micSel.value = ms.some((d) => d.deviceId === cfg.micId) ? cfg.micId : ''; });
   const sysRow = audioRow(refs, 'sys', '相手の声', '内部音声', cfg.useSys, sysOk,
-    sysOk ? (S.sysFrom === 'holder' ? 'システム全体の音' : '選んだタブ／画面の音') : '未取得',
+    sysOk ? ({ holder: 'システム全体の音', kept: '前に選んだタブ／画面の音' }[S.sysFrom] || '選んだタブ／画面の音') : '未取得',
     sysOk ? null : h('div', { class: 'fix' },
       h('span', null, info?.surface === 'browser' ? 'タブを選ぶとき「タブの音声も共有」を ON にしてください。' : 'ウィンドウ／画面では「システム音声を共有」を ON にします。'),
       h('button', { class: 'btn sm', onClick: async () => { const r = await pickSystemAudio(); if (r === 'noaudio') toast('音声が付いていませんでした。「画面全体」を選び、「システム音声を共有」を ON にしてください', 'error', 8000); } }, '相手の声だけ取り直す')),
@@ -225,8 +225,8 @@ function openCropEditor() {
     title: '録る範囲を指定', wide: true,
     body: h('div', null, wrap, info),
     actions: [
-      { label: '範囲なし（全体）', onClick: () => { S.cropOn = false; S.crop = null; R.dispatchEvent(new Event('change')); } },
-      { label: 'この範囲で決定', kind: 'primary', onClick: () => { if (!crop) { toast('範囲をドラッグしてください', 'error'); return true; } S.crop = crop; S.cropOn = true; R.dispatchEvent(new Event('change')); } },
+      { label: '範囲なし（全体）', onClick: () => { S.cropOn = false; S.crop = null; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
+      { label: 'この範囲で決定', kind: 'primary', onClick: () => { if (!crop) { toast('範囲をドラッグしてください', 'error'); return true; } S.crop = crop; S.cropOn = true; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
     ],
     onClose: () => { v.srcObject = null; },
   });
@@ -273,16 +273,38 @@ function renderRecording(refs, nb) {
         cfg.useSys ? meter('sys', '相手の声', 'speaker') : h('p', { class: 'hint' }, '相手の声は録っていません'),
         cfg.useMic ? meter('mic', '自分の声', 'mic') : h('p', { class: 'hint' }, '自分の声は録っていません')),
       h('section', { class: 'card' }, h('h2', null, '録っているもの'),
-        rec.audioOnly ? h('p', null, '音声のみ') : h('div', { class: 'src-prev sm' }, preview),
+        rec.audioOnly ? h('p', null, '音声のみ') : h('div', { class: 'src-prev sm' }, preview, S.cropOn && S.crop ? cropOverlay() : null),
+        rec.audioOnly ? null : sourceSwitcher(rec),
         h('p', { class: 'hint' }, rec.audioOnly ? '' : `${rec.outW}×${rec.outH}・${cfg.fps}fps`),
         h('p', { class: 'hint' }, `保存先：${rec.useDir ? store.dir?.name + ' フォルダ（少しずつ書き込み中）' : '停止後にダウンロード'}`))),
     h('p', { class: 'hint center' }, 'このアプリを閉じると録画は止まります。最小化や別のタブに切り替えるのは大丈夫です。'));
 }
 
+/** 録画中に、録る画面・ウィンドウ・タブを切り替える（録画は止めずに同じファイルへ続けて書く） */
+function sourceSwitcher(rec) {
+  const info = sourceInfo();
+  const pick = async (m) => {
+    mode = m.id; localStorage.setItem('meetRecorder.mode', mode);
+    const ok = await pickDisplay(m.surface);
+    if (ok && m.id === 'region') openCropEditor();
+  };
+  const sysNote = cfg.useSys && S.sysFrom === 'kept' && S.sysTrack?.readyState === 'live'
+    ? h('p', { class: 'hint ok' }, icon('speaker', 14), '相手の声は、前に選んだタブ／画面から取り続けています')
+    : null;
+  return h('div', { class: 'src-switch' },
+    info ? h('div', { class: 'src-name' + (info.live ? '' : ' ng') }, icon(info.live ? 'check' : 'warn', 16), `${surfaceName(info.surface)}：${info.label || ''}`) : null,
+    h('div', { class: 'sw-label' }, '録画したまま切り替え'),
+    h('div', { class: 'sw-btns' }, MODES.map((m) => h('button', { class: 'btn sm', title: m.desc, onClick: () => pick(m) }, icon(m.icon, 14), m.id === 'tab' ? 'タブ' : m.id === 'window' ? 'ウィンドウ' : m.label)),
+      S.cropOn ? h('button', { class: 'btn sm ghost', onClick: openCropEditor }, '範囲を変える') : null),
+    sysNote,
+    h('p', { class: 'hint' }, `切り替えても同じファイルに続けて録画します。${rec.switches ? `（${rec.switches} 回切り替え済み）` : ''}`
+      + (info?.surface === 'browser' ? 'タブは Chrome 上部の「このタブを代わりに共有」でも切り替えられます。' : '')));
+}
+
 function updateLive(refs) {
   for (const m of refs.meters || []) {
     const v = S.lvl[m.kind];
-    m.bar.style.width = pct(v) + '%';
+    m.bar.style.setProperty('--v', pct(v) + '%');
     m.db.textContent = dbText(v);
   }
   const rec = S.rec;
