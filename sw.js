@@ -1,6 +1,6 @@
 // 会議レコーダー Service Worker
 // 更新するときは VERSION を上げる（ページ側に「更新があります」が出ます）
-const VERSION = '2026-12-18.3';
+const VERSION = '2026-12-18.4';
 const CACHE = 'meet-recorder-' + VERSION;
 const ASSETS = [
   './',

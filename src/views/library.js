@@ -1,9 +1,10 @@
 // ライブラリ：録画の一覧・ドライブ保存・削除・編集へ
 import { h, icon, toast, fmtDate, fmtDur, fmtMB, fill } from '../util.js';
-import { unsavedEntries, LIB, libEvents, sortedEntries, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, fileBlob, filesOfKind } from '../library.js';
+import { unsavedEntries, LIB, libEvents, sortedEntries, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, filesOfKind } from '../library.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, entryDriveStatus, getToken, disconnect } from '../drive.js';
 import { openDriveDialog, confirmDelete, saveToFolderUI } from './dialogs.js';
+import { openFiles, openFolder, canOpenFolder, hasFolder } from './open.js';
 
 let query = '';
 
@@ -17,7 +18,7 @@ export function mountLibrary(root) {
     h('h1', null, 'ライブラリ'),
     h('input', { type: 'search', class: 'input', placeholder: '会議名で探す', value: query, onInput: (e) => { query = e.target.value; renderList(); } }),
     h('div', { class: 'grow' }),
-    h('div', { class: 'folder-chip' }, icon('folder', 16), h('span', { class: 'fname' })),
+    h('button', { class: 'folder-chip', title: '保存先フォルダを開く', onClick: () => (store.dir ? openFolder() : chooseDir().then((d) => d && scanFolder({ interactive: true }))) }, icon('folder', 16), h('span', { class: 'fname' }), h('span', { class: 'fopen' })),
     canPickFolder() ? h('button', { class: 'btn sm', onClick: async () => { await chooseDir({ forceNew: !!store.dir }); await scanFolder({ interactive: true }); } }, store.dir ? 'フォルダを変更' : 'フォルダを選ぶ') : null,
     h('button', { class: 'btn sm', title: 'フォルダの中を読み直す', onClick: async () => { const n = await scanFolder({ interactive: true }); toast(`${n} 件の録画を読み込みました`); } }, icon('refresh', 16), '読み込み'),
     driveChip, driveBtn);
@@ -36,6 +37,7 @@ export function mountLibrary(root) {
 
   const updDrive = () => {
     head.querySelector('.fname').textContent = store.dir ? (store.dir.name || '選んだフォルダ') : '保存先フォルダ未選択';
+    head.querySelector('.fopen').textContent = store.dir ? 'を開く' : '（クリックで選ぶ）';
     if (!driveConfigured()) { driveChip.className = 'chip'; driveChip.textContent = 'ドライブ：未設定'; driveBtn.textContent = '設定'; driveBtn.onclick = () => { location.hash = '#/settings'; }; }
     else if (driveConnected()) { driveChip.className = 'chip ok'; driveChip.textContent = 'ドライブ：接続中'; driveBtn.textContent = '切断'; driveBtn.onclick = disconnect; }
     else { driveChip.className = 'chip'; driveChip.textContent = 'ドライブ：未接続'; driveBtn.textContent = '接続'; driveBtn.onclick = () => getToken().catch((e) => toast(e.message, 'error')); }
@@ -63,32 +65,35 @@ export function mountLibrary(root) {
 }
 
 function buildCard(e) {
-  const thumb = h('div', { class: 'thumb' });
+  const thumb = h('button', { class: 'thumb', title: '再生する', onClick: () => openFiles(e) });
+  const playMark = h('span', { class: 'thumb-play' }, icon('play', 18));
   const title = h('div', { class: 'title', contentEditable: 'plaintext-only', spellcheck: false, title: 'クリックして名前を変える' });
   title.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); title.blur(); } });
   title.addEventListener('blur', () => { const v = title.textContent.trim(); if (v && v !== e.title) renameEntry(e, v, { files: true }); else title.textContent = e.title; });
   const meta = h('div', { class: 'meta' });
   const chips = h('div', { class: 'chips' });
   const prog = h('div', { class: 'prog' }, h('div', { class: 'ptext' }), h('div', { class: 'pbar' }, h('i')));
+  const btnOpen = h('button', { class: 'btn', title: 'ファイルを再生・確認します', onClick: () => openFiles(e) }, icon('play', 14), '開く');
   const btnEdit = h('a', { class: 'btn', href: '#/edit/' + encodeURIComponent(e.base) }, icon('edit', 16), '編集');
   const btnDrive = h('button', { class: 'btn primary', onClick: () => openDriveDialog(e) }, icon('drive', 16), h('span', { class: 'lbl' }, 'ドライブへ'));
   const btnSave = h('button', { class: 'btn warn-btn', title: 'PC の保存先フォルダに書き込みます', onClick: () => saveToFolderUI(e) }, icon('folder', 16), 'PC に保存');
   const btnMore = h('button', { class: 'icon-btn', title: 'その他' }, h('span', { class: 'dots' }, '⋯'));
   const menu = h('div', { class: 'menu', hidden: true },
-    h('button', { onClick: () => play(e) }, icon('play', 14), '再生して確認'),
+    h('button', { onClick: () => openFiles(e) }, icon('play', 14), 'ファイルを開く'),
+    h('button', { class: 'm-folder', onClick: () => openFolder() }, icon('folder', 14), 'フォルダを開く'),
     h('button', { onClick: () => downloadEntry(e, new Set(['main'])) }, icon('download', 14), 'ダウンロード'),
     h('button', { class: 'danger', onClick: () => confirmDelete(e) }, icon('trash', 14), e.fromDir ? 'PC から削除' : '削除'));
   btnMore.addEventListener('click', (ev) => { ev.stopPropagation(); menu.hidden = !menu.hidden; if (!menu.hidden) setTimeout(() => document.addEventListener('click', () => { menu.hidden = true; }, { once: true })); });
   const el = h('article', { class: 'lib-card' },
     thumb,
     h('div', { class: 'body' }, title, meta, chips, prog),
-    h('div', { class: 'actions' }, btnSave, btnEdit, btnDrive, h('div', { class: 'more' }, btnMore, menu)));
+    h('div', { class: 'actions' }, btnSave, btnOpen, btnEdit, btnDrive, h('div', { class: 'more' }, btnMore, menu)));
   let thumbReq = false;
   const update = () => {
     el.classList.toggle('new', !!e.isNew);
     if (document.activeElement !== title) title.textContent = e.title;
-    if (e.thumbUrl) { if (!thumb.style.backgroundImage) { thumb.style.backgroundImage = `url("${e.thumbUrl}")`; thumb.replaceChildren(); } }
-    else if (!thumbReq) { thumbReq = true; const audio = filesOfKind(e, 'main')[0]?.mime.startsWith('audio'); fill(thumb, icon(audio ? 'wave' : 'film', 28)); if (!audio) ensureThumb(e); }
+    if (e.thumbUrl) { if (!thumb.style.backgroundImage) { thumb.style.backgroundImage = `url("${e.thumbUrl}")`; fill(thumb, playMark); } }
+    else if (!thumbReq) { thumbReq = true; const audio = filesOfKind(e, 'main')[0]?.mime.startsWith('audio'); fill(thumb, icon(audio ? 'wave' : 'film', 28), playMark); if (!audio) ensureThumb(e); }
     if (!e.durSec) ensureDuration(e);
     meta.textContent = `${fmtDate(e.when)} ・ ${e.durSec ? fmtDur(e.durSec) : '—'} ・ ${fmtMB(totalSize(e))} ・ ${e.files.length} ファイル`;
     const ds = entryDriveStatus(e);
@@ -108,6 +113,7 @@ function buildCard(e) {
       prog.classList.toggle('error', !!p.error);
       const bar = prog.querySelector('.pbar'); bar.hidden = p.ratio == null; bar.firstChild.style.width = Math.round((p.ratio || 0) * 100) + '%';
     }
+    menu.querySelector('.m-folder').hidden = !hasFolder(e) || !canOpenFolder();
     btnDrive.disabled = e.state === 'uploading';
     btnSave.hidden = e.fromDir || !canPickFolder() || !e.files.some((f) => f.blob);
     btnDrive.querySelector('.lbl').textContent = e.state === 'error' ? '続きから保存' : ds === 'all' ? 'ドライブ（済）' : 'ドライブへ';
@@ -115,8 +121,3 @@ function buildCard(e) {
   return { el, update };
 }
 
-async function play(e) {
-  const f = filesOfKind(e, 'main')[0] || e.files[0];
-  try { const url = URL.createObjectURL(await fileBlob(e, f)); window.open(url, '_blank'); setTimeout(() => URL.revokeObjectURL(url), 10 * 60_000); }
-  catch (err) { toast('開けませんでした: ' + err.message, 'error'); }
-}

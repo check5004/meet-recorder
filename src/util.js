@@ -267,6 +267,7 @@ export const ICONS = {
   redo: svg('<path d="M15 14l5-5-5-5"/><path d="M20 9H9a5 5 0 0 0 0 10h3"/>'),
   drive: svg('<path d="M8 3h8l6 11H14z"/><path d="M8 3L2 14l4 7 6-11"/><path d="M6 21h12l4-7"/>'),
   trash: svg('<path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/>'),
+  external: svg('<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   folder: svg('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
   check: svg('<path d="M5 12l5 5L20 7"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
