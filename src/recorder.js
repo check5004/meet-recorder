@@ -351,7 +351,7 @@ export async function startRecording({ title } = {}) {
   const startedDate = new Date();
   const name = String(title || cfg.prefix || '会議').trim();
   S.rec = {
-    base: baseFor(startedDate, name), title: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
+    base: baseFor(startedDate, name), title: name, title0: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
     mixTrack: S.mixDest.stream.getAudioTracks()[0],
     seg: null, segNo: 0, recMs: 0, startedAt: t, startedDate, state: 'recording', out: [], stopping: false,
     switches: 0,
@@ -443,6 +443,15 @@ export function setPaused(paused, reason = 'manual') {
   }
   log(paused ? (reason === 'idle' ? '無音のため自動一時停止' : '一時停止') : '録画再開');
   emit('change');
+}
+/**
+ * 録画中に会議名を変える。今書いているファイルの名前はそのままで、止めたときに「日時_新しい名前」に付け替える
+ * （分割で次のファイルに進んでも同じ土台名で書き、一つの録画としてまとめる）
+ */
+export function setRecTitle(title) {
+  const rec = S.rec; if (!rec) return;
+  const t = String(title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
+  rec.title = t || rec.title0;
 }
 export const togglePause = () => S.rec && setPaused(S.rec.state !== 'manual', 'manual');
 export function segBytes() { return S.rec?.seg ? S.rec.seg.recs.reduce((a, r) => a + r.sink.bytes, 0) : 0; }

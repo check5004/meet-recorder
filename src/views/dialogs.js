@@ -5,6 +5,7 @@ import { cfg, saveCfg } from '../settings.js';
 import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry, saveToFolder } from '../library.js';
 import { store, canPickFolder } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
+import { titleBox } from './titlebox.js';
 import { openFiles, openFolder, canOpenFolder, hasFolder } from './open.js';
 
 function kindPicker(e, initial) {
@@ -34,13 +35,13 @@ export function openDriveDialog(e) {
     });
     return;
   }
-  const title = h('input', { type: 'text', class: 'input lg', value: e.title, placeholder: '会議名' });
+  const title = titleBox({ value: e.title, cls: 'input lg', placeholder: '会議名' });
   const picker = kindPicker(e, cfg.gPick);
   const dest = h('div', { class: 'hint' }, 'マイドライブ ／ ', cfg.gRoot || '会議レコーダー', cfg.gPerMeeting ? ' ／ （会議名のフォルダ）' : '');
   modal({
     title: 'Google ドライブに保存',
     body: h('div', { class: 'form' },
-      h('label', { class: 'field' }, h('span', null, '会議名（ドライブ上の名前になります）'), title),
+      h('label', { class: 'field' }, h('span', null, '会議名（ドライブ上の名前になります）'), title.el),
       h('div', { class: 'field' }, h('span', null, '保存するもの'), picker.el),
       h('div', { class: 'field' }, h('span', null, '保存先'), dest),
       cfg.gDeleteLocal && e.fromDir ? h('p', { class: 'hint warn' }, '保存できたら PC 側のファイルは削除されます（設定で変更できます）') : null),
@@ -59,16 +60,16 @@ export function openDriveDialog(e) {
       } },
     ],
   });
-  setTimeout(() => title.focus(), 50);
+  setTimeout(() => title.focus({ open: false }), 50);
 }
 
 /** 録画が終わったときのシート */
 export function showFinishSheet(e) {
-  const title = h('input', { type: 'text', class: 'input lg', value: e.title, placeholder: '会議名' });
+  const title = titleBox({ value: e.title, cls: 'input lg', placeholder: '会議名', onInput: () => updName() });
   // 名前を変えたら PC のファイル名も「日時_会議名」に付け替える（終わってから次へ進む）
   const namePreview = h('span', { class: 'name-preview' });
   const updName = () => fill(namePreview, 'ファイル名：', h('code', null, baseFor(e.when, title.value.trim() || e.title) + '_p01.' + (filesOfKind(e, 'main')[0]?.name.split('.').pop() || 'mp4')));
-  title.addEventListener('input', updName); updName();
+  updName();
   const save = async () => { if (title.value.trim() && title.value.trim() !== e.title) await renameEntry(e, title.value, { files: true }); };
   const nMain = filesOfKind(e, 'main').length;
   const summary = h('div', { class: 'finish-summary' },
@@ -82,7 +83,7 @@ export function showFinishSheet(e) {
     title: '録画が終わりました',
     wide: true,
     body: h('div', { class: 'finish' },
-      h('label', { class: 'field' }, h('span', null, '会議名'), title, namePreview),
+      h('label', { class: 'field' }, h('span', null, '会議名'), title.el, namePreview),
       summary,
       h('p', { class: 'hint' }, 'ドライブには自動で送りません。残したいときだけ保存してください。'),
       h('div', { class: 'choices' },
@@ -102,7 +103,7 @@ export function showFinishSheet(e) {
           if (await confirmDialog('この録画を削除しますか？', `「${title.value || e.title}」（${fmtDur(e.durSec)}）を削除します。元に戻せません。`, '削除する', true)) { m.close(); deleteEntry(e); }
         } }, icon('trash', 16), '不要なので削除'))),
   });
-  setTimeout(() => { title.focus(); title.select(); }, 50);
+  setTimeout(() => title.focus({ select: true, open: false }), 50);
 }
 
 export async function confirmDelete(e) {

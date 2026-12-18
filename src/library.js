@@ -3,6 +3,7 @@ import { idb, log, safeName } from './util.js';
 import { parseBase, baseFor } from './naming.js';
 import { store, downloadBlob, chooseDir, ensureDirPermission } from './storage.js';
 import { mediaDuration, thumbnailOf } from './media.js';
+import { rememberTitle } from './titles.js';
 
 export const LIB = new Map(); // base -> entry
 export const libEvents = new EventTarget();
@@ -48,6 +49,9 @@ export async function addFinished(rec) {
   saveState(e);
   for (const o of LIB.values()) o.isNew = false;
   LIB.set(e.base, e);
+  rememberTitle(e.title);
+  // 録画中に会議名を変えていたら、PC のファイル名も今の名前に付け替える
+  if (e.fromDir && fileStem(e) !== e.base) await renameFiles(e).catch((err) => log('ファイル名を変えられませんでした: ' + err.message));
   libChanged(e);
   return e;
 }
@@ -112,6 +116,7 @@ export async function renameEntry(e, title, { files = false } = {}) {
   // 表示名はそのまま残す（ファイル名にするときだけ safeName をかける）
   const t = String(title).replace(/[\r\n\t]+/g, ' ').trim().slice(0, 120);
   if (!t) return;
+  if (!e.edited) rememberTitle(t, { replace: e.title });
   e.title = t; saveState(e); libChanged(e);
   if (files) await renameFiles(e).catch((err) => log('ファイル名を変えられませんでした: ' + err.message));
 }
