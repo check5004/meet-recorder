@@ -6,7 +6,7 @@ import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadE
 import { store, canPickFolder } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
 import { titleBox } from './titlebox.js';
-import { openFiles, openFolder, canOpenFolder, hasFolder } from './open.js';
+import { openFiles, openFolder, hasFolder } from './open.js';
 
 function kindPicker(e, initial) {
   const kinds = ['main', 'sys', 'mic'].filter((k) => e.files.some((f) => f.kind === k));
@@ -97,7 +97,7 @@ export function showFinishSheet(e) {
       ),
       h('div', { class: 'finish-foot' },
         h('button', { class: 'btn ghost', onClick: () => openFiles(e) }, icon('play', 14), 'ファイルを開く'),
-        hasFolder(e) && canOpenFolder() ? h('button', { class: 'btn ghost', onClick: () => openFolder() }, icon('folder', 16), 'フォルダを開く') : null,
+        hasFolder(e) ? h('button', { class: 'btn ghost', onClick: () => openFolder() }, icon('folder', 16), 'フォルダを開く') : null,
         !e.fromDir && canPickFolder() ? h('button', { class: 'btn ghost', onClick: async () => { await save(); downloadEntry(e); } }, icon('download', 16), 'ダウンロードする') : null,
         h('button', { class: 'btn ghost danger', onClick: async () => {
           if (await confirmDialog('この録画を削除しますか？', `「${title.value || e.title}」（${fmtDur(e.durSec)}）を削除します。元に戻せません。`, '削除する', true)) { m.close(); deleteEntry(e); }

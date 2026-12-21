@@ -1,13 +1,13 @@
 // 録画を開く：アプリ内で再生（ファイルを開く）／保存先フォルダを開く
 // ブラウザからはエクスプローラーや既定のプレーヤーを直接起動できないため、
 // ・ファイル … アプリ内のプレーヤーで再生（新しいタブでも開ける）
-// ・フォルダ … Windows のファイル選択画面を保存先フォルダで開く（右クリック→開く・アドレス欄のコピーができる）
+// ・フォルダ … エクスプローラーで開く（最初の 1 回だけ設定が要る。../explorer.js）
 import { h, icon, modal, toast, fmtMB, fill } from '../util.js';
-import { LIB, KIND_LABEL, fileBlob, outName } from '../library.js';
+import { KIND_LABEL, fileBlob, outName } from '../library.js';
 import { store } from '../storage.js';
+import { isWindows, explorerReady, explorerSetup, saveExplorerSetup, guessPath, normalizePath, regText, downloadReg, launchExplorer } from '../explorer.js';
 
 const ORDER = { main: 0, sys: 1, mic: 2 };
-export const canOpenFolder = () => 'showOpenFilePicker' in window;
 /** この録画のファイルが入っているフォルダを開けるか */
 export const hasFolder = (e) => !!(e?.fromDir && store.dir);
 
@@ -73,7 +73,7 @@ function openPlayer({ title, items, index = 0, folder = false }) {
     body: h('div', { class: 'player' }, stage, nameEl, list,
       folder ? h('p', { class: 'hint' }, `PC の「${store.dir?.name || '保存先フォルダ'}」フォルダに入っています。`) : null),
     actions: [
-      folder && canOpenFolder() ? { label: 'フォルダを開く', icon: 'folder', onClick: () => { m.close(); openFolder(); } } : null,
+      folder ? { label: 'フォルダを開く', icon: 'folder', onClick: () => { m.close(); openFolder(); } } : null,
       { label: '新しいタブで開く', icon: 'external', onClick: newTab },
       { label: '閉じる', kind: 'primary' },
     ].filter(Boolean),
@@ -84,27 +84,60 @@ function openPlayer({ title, items, index = 0, folder = false }) {
 }
 
 /**
- * 保存先フォルダを開く。Windows のファイル選択画面がそのフォルダで開く。
- * そこでファイルを選ぶとアプリ内で再生する（右クリック→「開く」なら普段のプレーヤーで開ける）
+ * 保存先フォルダをエクスプローラーで開く。
+ * 最初の 1 回（またはフォルダを変えたとき）は、エクスプローラーで開けるようにする設定を案内する
  */
-export async function openFolder() {
+export function openFolder() {
   if (!store.dir) { toast('保存先フォルダがまだ選ばれていません', 'error'); return; }
-  if (!canOpenFolder()) { toast(`保存先は「${store.dir.name}」フォルダです（このブラウザではフォルダを開けません）`, 'info', 8000); return; }
-  toast(`「${store.dir.name}」フォルダを開きます。ファイルを選ぶとここで再生します`, 'info', 7000);
-  let fh;
-  try {
-    [fh] = await window.showOpenFilePicker({
-      startIn: store.dir,
-      types: [{ description: '録画（動画・音声）', accept: { 'video/*': ['.mp4', '.webm'], 'audio/*': ['.m4a'] } }],
-    });
-  } catch (err) {
-    if (err.name !== 'AbortError') toast('フォルダを開けませんでした：' + err.message, 'error');
-    return;
-  }
-  // 保存先フォルダの録画なら、その録画として開く（ほかのファイルも切り替えられる）
-  const inDir = await store.dir.resolve(fh).catch(() => null);
-  const e = inDir?.length === 1 ? [...LIB.values()].find((x) => x.fromDir && x.files.some((f) => f.name === fh.name)) : null;
-  if (e) { openFiles(e, e.files.find((f) => f.name === fh.name)); return; }
-  const file = await fh.getFile();
-  openPlayer({ title: file.name, items: [{ name: file.name, label: file.name, audio: file.type.startsWith('audio') || file.name.endsWith('.m4a'), size: file.size, get: async () => file }] });
+  const name = store.dir.name;
+  if (!isWindows()) { toast(`保存先は「${name}」フォルダです`, 'info', 8000); return; }
+  if (!explorerReady(name)) { explorerSetupDialog(); return; }
+  launchExplorer((ok) => {
+    if (!ok) toast('エクスプローラーが開かないときは、設定 →「保存先（PC）」→「エクスプローラーで開く」をやり直してください', 'info', 10000);
+  });
+}
+
+/** エクスプローラーで開けるようにする設定（最初の 1 回だけ） */
+export function explorerSetupDialog() {
+  const name = store.dir?.name || '';
+  const cur = explorerSetup();
+  const input = h('input', { type: 'text', class: 'input wide', value: cur?.path && cur.name === name ? cur.path : guessPath(name), spellcheck: false });
+  const msg = h('p', { class: 'hint' });
+  const check = () => {
+    const r = normalizePath(input.value, name);
+    msg.className = 'hint' + (r.error || r.warn ? ' warn' : '');
+    msg.textContent = r.error || r.warn || (r.path.startsWith('%USERPROFILE%') ? 'ふつうはこのままで大丈夫です（「ビデオ」フォルダの中の「' + name + '」）。' : '');
+    return r;
+  };
+  input.addEventListener('input', check);
+  let downloaded = false;
+  modal({
+    title: 'エクスプローラーで開けるようにする（最初の 1 回だけ）',
+    wide: true,
+    body: h('div', { class: 'form explorer-setup' },
+      h('p', null, 'ブラウザで動くアプリは、そのままではエクスプローラーを起動できません。この PC に「会議レコーダーから録画フォルダを開いてよい」という設定を 1 回だけ入れると、次からはボタンを押すだけでエクスプローラーが開きます。'),
+      h('label', { class: 'field' }, h('span', null, `「${name}」フォルダの場所`), input, msg),
+      h('p', { class: 'hint' }, '違う場所に作ったとき（または開いたフォルダが違ったとき）は、エクスプローラーでそのフォルダを開いて上のアドレス欄をクリックし、出てきた文字（C:\\Users\\… など）を貼り付けてください。'),
+      h('ol', { class: 'steps' },
+        h('li', null, '下の「設定ファイルをダウンロード」を押す'),
+        h('li', null, 'ダウンロードした「meet-recorder-open-folder.reg」を開き、「はい」→「OK」'),
+        h('li', null, '「開いてみる」を押す。ブラウザに「開きますか？」と出たら、「常に許可」にチェックを入れて「開く」')),
+      h('p', { class: 'hint' }, '設定は自分の Windows アカウントの中だけ（管理者権限は不要）。開くフォルダはこの設定ファイルに書いた 1 か所だけです。')),
+    actions: [
+      { label: 'キャンセル' },
+      { label: '設定ファイルをダウンロード', icon: 'download', onClick: () => {
+        const r = check(); if (r.error) { input.focus(); return true; }
+        downloadReg(regText(r.path));
+        saveExplorerSetup(r.path, name); downloaded = true;
+        toast('ダウンロードしたファイルを開いて「はい」を押してください', 'info', 8000);
+        return true;
+      } },
+      { label: '開いてみる', kind: 'primary', icon: 'folder', onClick: () => {
+        const r = check(); if (r.error) { input.focus(); return true; }
+        if (!downloaded && !explorerReady(name)) { toast('先に「設定ファイルをダウンロード」して、そのファイルを開いてください', 'error', 6000); return true; }
+        launchExplorer((ok) => { if (!ok) toast('開きませんでした。ダウンロードした .reg を開いて「はい」を押したか確認してください', 'error', 10000); });
+      } },
+    ],
+  });
+  check();
 }
