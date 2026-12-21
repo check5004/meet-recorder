@@ -28,6 +28,8 @@ button { font: inherit; color: inherit; }
 .brand:hover .logo { border-color: var(--ink); }
 .logo { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #fff; display: grid; place-items: center; }
 .logo::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--rec); }
+.ver { margin-top: 8px; font-size: 10.5px; color: var(--mute); text-align: center; text-decoration: none; font-variant-numeric: tabular-nums; }
+.ver:hover { color: var(--sub); }
 .nav-group { display: flex; flex-direction: column; gap: 4px; padding: 4px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); }
 .nav { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 0; border-radius: 10px; color: var(--sub); text-decoration: none; font-size: 12px; }
 .nav span { white-space: nowrap; letter-spacing: -.02em; }
@@ -428,3 +430,15 @@ button.thumb:hover { box-shadow: 0 0 0 2px var(--accent); }
 .src-switch .sw-btns { display: flex; flex-wrap: wrap; gap: 6px; }
 .src-switch .hint { margin: 0; }
 .src-switch .hint.ok { color: #86efac; display: flex; align-items: center; gap: 4px; }
+
+/* 設定 → アプリ：更新内容 */
+.changelog { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
+.cl-title { font-weight: 700; margin-bottom: 8px; }
+.cl-entry { padding: 8px 0; }
+.cl-entry + .cl-entry { border-top: 1px dashed var(--line); }
+.cl-head { display: flex; align-items: center; gap: 8px; }
+.cl-head b { font-variant-numeric: tabular-nums; }
+.cl-head > span:not(.chip) { color: var(--sub); font-size: 12.5px; }
+.cl-entry ul { margin: 6px 0 0 18px; padding: 0; color: var(--sub); font-size: 13px; line-height: 1.6; }
+.cl-older { margin-top: 6px; font-size: 13px; }
+.cl-older summary { cursor: pointer; color: var(--sub); padding: 4px 0; }

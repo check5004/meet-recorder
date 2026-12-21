@@ -11,6 +11,7 @@ import { mountEditor } from './views/editor.js';
 import { mountSettings } from './views/settings.js';
 import { showFinishSheet } from './views/dialogs.js';
 import { initPWA } from './pwa.js';
+import { APP_VERSION } from './version.js';
 import { initDebugLog, stateLine, exportLogs } from './debuglog.js';
 
 const NAV = [
@@ -30,6 +31,7 @@ function buildShell() {
     h('div', { class: 'grow' }),
     h('div', { class: 'nav-group' },
       h('a', { class: 'nav', href: '#/settings', 'data-nav': 'settings' }, icon('settings', 22), h('span', null, '設定'))),
+    h('a', { class: 'ver', href: '#/settings', title: 'バージョン（押すと更新内容）', onClick: () => setTimeout(() => document.getElementById('changelog')?.scrollIntoView({ block: 'start' }), 50) }, 'v' + APP_VERSION),
   );
   const pill = h('a', { id: 'recPill', href: '#/record', hidden: true }, h('span', { class: 'dot' }), h('span', { class: 'txt' }));
   document.body.append(h('div', { id: 'app' }, side, h('main', { id: 'view' })), pill);

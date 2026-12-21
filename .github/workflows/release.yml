@@ -1,0 +1,25 @@
+# main に新しいバージョンが入ったら、タグ（v2.10.0 など）と GitHub のリリースを作る
+name: release
+on:
+  push:
+    branches: [main]
+    paths: [package.json, CHANGELOG.md]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: タグとリリースを作る（すでにあれば何もしない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./package.json').version")
+          if gh release view "v$v" >/dev/null 2>&1; then echo "v$v はもうあります"; exit 0; fi
+          awk -v v="$v" '
+            $0 ~ "^## " v " " {on=1; next}
+            on && /^## / {exit}
+            on {print}
+          ' CHANGELOG.md > notes.md
+          gh release create "v$v" --target "$GITHUB_SHA" --title "v$v" --notes-file notes.md
