@@ -92,10 +92,10 @@ function renderSetup(refs, rerender, nb) {
         h('div', { class: 'hint' }, `${info.width}×${info.height}` + (S.cropOn && S.crop ? `　範囲 ${Math.round(S.crop.w * info.width)}×${Math.round(S.crop.h * info.height)}` : '')),
         h('div', { class: 'row' },
           h('button', { class: 'btn sm', onClick: () => pickDisplay(MODES.find((x) => x.id === mode)?.surface) }, '選び直す'),
-          h('button', { class: 'btn sm', onClick: openCropEditor }, icon('crop', 14), S.cropOn ? '範囲を変える' : '範囲を指定'),
+          h('button', { class: 'btn sm', onClick: () => openCropEditor() }, icon('crop', 14), S.cropOn ? '範囲を変える' : '範囲を指定'),
           S.cropOn ? h('button', { class: 'btn sm ghost', onClick: () => { S.cropOn = false; S.crop = null; rerender(); } }, '範囲を解除') : null)));
   } else {
-    srcBox = h('div', { class: 'src-empty' }, info ? '取り込みが終わりました。もう一度選んでください。' : '上のどれかを押すと、ブラウザの選択画面が開きます。');
+    srcBox = h('div', { class: 'src-empty' }, info ? '取り込みが終わりました。もう一度選んでください。' : '上のどれかを押すと、ブラウザの選択画面が開きます。選ばずに下の「録画開始」を押しても選べます。');
   }
   const card1 = card('1', '何を録る？', [tiles, srcBox, mode === 'tab' ? tipTab() : null], audioOnly ? '「音声のみ」でも、相手の声を取るために選んでください' : null);
 
@@ -142,23 +142,44 @@ function renderSetup(refs, rerender, nb) {
   ], 'フォルダを選ぶと、録画中も少しずつ保存されるので安心です。');
 
   // --- 準備チェックと録画ボタン ---
-  const checks = [];
-  if (!audioOnly) checks.push([info?.live, info?.live ? '映像 OK' : '録るものを選んでください']);
-  if (cfg.useSys) checks.push([sysOk, sysOk ? '相手の声 OK' : '相手の声が取れていません']);
-  if (cfg.useMic) checks.push([micOk, micOk ? '自分の声 OK' : 'マイクが未接続']);
-  checks.push([!!store.dir || !!store.candidate || !canPickFolder() ? true : null, store.dir || store.candidate ? '保存先 OK' : '保存先は未選択（録画後に選べます）']);
+  // 録画開始はいつでも押せる。まだ録るものを選んでいなければ、押したときにブラウザの選択画面を出す
+  const checksNow = () => {
+    const inf = sourceInfo(), sOk = S.sysTrack?.readyState === 'live', mOk = S.micTrack?.readyState === 'live';
+    const cs = [];
+    if (!audioOnly) cs.push([inf?.live ? true : null, inf?.live ? '映像 OK' : '録る画面は「録画開始」で選べます']);
+    if (cfg.useSys) cs.push(sOk ? [true, '相手の声 OK'] : !inf?.live ? [null, '相手の声は選ぶときに「音声も共有」を ON'] : [false, '相手の声が取れていません']);
+    if (cfg.useMic) cs.push([mOk, mOk ? '自分の声 OK' : 'マイクが未接続']);
+    cs.push([!!store.dir || !!store.candidate || !canPickFolder() ? true : null, store.dir || store.candidate ? '保存先 OK' : '保存先は未選択（録画後に選べます）']);
+    return cs;
+  };
+  const checks = checksNow();
   const ready = audioOnly || info?.live;
-  const allOk = checks.every((c) => c[0]);
-  const recBtn = h('button', { class: 'rec-btn', disabled: !ready, onClick: async () => {
-    const missing = checks.filter((c) => c[0] === false || c[0] === undefined).map((c) => c[1]);
+  const allOk = checks.every((c) => c[0] !== false && c[0] !== undefined);
+  const recBtn = h('button', { class: 'rec-btn', disabled: S.starting, onClick: async () => {
+    if (S.starting) return;
+    S.starting = true; recBtn.disabled = true;
+    try { await startFlow(); } finally { S.starting = false; if (!S.rec) rerender(); }
+  } }, h('span', { class: 'rb-dot' }), h('span', null, ready ? '録画開始' : '画面を選んで録画開始'));
+  const startFlow = async () => {
+    // 前回の保存先フォルダの許可は、クリックした直後に取る（選択画面のあとだとブラウザが許可を出せない）
+    if (!store.dir && store.candidate) await chooseDir({ candidateOnly: true });
+    const needPick = audioOnly ? (cfg.useSys && S.sysTrack?.readyState !== 'live' && !sourceInfo()?.live) : !sourceInfo()?.live;
+    if (needPick) {
+      const m = MODES.find((x) => x.id === mode) || MODES[0];
+      if (!(await pickDisplay(m.surface))) return;
+      // 「画面の一部」は範囲を決めてから始める（閉じたら録画しない）
+      if (m.id === 'region' && !audioOnly && !(await new Promise((res) => openCropEditor(res)))) return;
+    }
+    const missing = checksNow().filter((c) => c[0] === false || c[0] === undefined).map((c) => c[1]);
     if (missing.length && !(await confirmDialog('このまま録画しますか？', missing.join('\n'), '録画を始める'))) return;
     const ok = await startRecording({ title: meetingName.trim() || autoTitle(sourceInfo()) });
     if (!ok) toast('録画を始められませんでした。ログを確認してください', 'error');
-  } }, h('span', { class: 'rb-dot' }), h('span', null, '録画開始'));
+  };
   const bar = h('div', { class: 'rec-bar' },
     h('div', { class: 'checks' }, checks.map(([ok, t]) => h('span', { class: 'chk ' + (ok ? 'ok' : ok === null ? 'mid' : 'ng') }, icon(ok ? 'check' : 'warn', 14), t))),
     recBtn,
-    h('div', { class: 'hint' }, ready ? (allOk ? '準備ができました' : '注意があります（このままでも録画できます）') : '先に「何を録る？」を選んでください'));
+    h('div', { class: 'hint' }, ready ? (allOk ? '準備ができました' : '注意があります（このままでも録画できます）')
+      : `押すと「${(MODES.find((x) => x.id === mode) || MODES[0]).label}」の選択画面が開き、${mode === 'region' ? '範囲を決める' : '選ぶ'}とすぐ録画が始まります`));
 
   return h('div', { class: 'page record' },
     h('header', { class: 'page-head' }, h('h1', null, '新しい録画'), h('div', { class: 'name-box' }, name, namePreview)),
@@ -198,8 +219,9 @@ function cropOverlay() {
 }
 
 /** 範囲の指定（大きなプレビューの上をドラッグ） */
-function openCropEditor() {
-  if (!S.videoTrack) return;
+function openCropEditor(onDone) {
+  if (!S.videoTrack) { onDone?.(false); return; }
+  let decided = false;
   const v = h('video', { muted: true, playsInline: true, autoplay: true }); v.srcObject = S.display;
   const box = h('div', { class: 'crop-box' });
   const wrap = h('div', { class: 'crop-wrap' }, v, box);
@@ -225,10 +247,10 @@ function openCropEditor() {
     title: '録る範囲を指定', wide: true,
     body: h('div', null, wrap, info),
     actions: [
-      { label: '範囲なし（全体）', onClick: () => { S.cropOn = false; S.crop = null; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
-      { label: 'この範囲で決定', kind: 'primary', onClick: () => { if (!crop) { toast('範囲をドラッグしてください', 'error'); return true; } S.crop = crop; S.cropOn = true; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
+      { label: '範囲なし（全体）', onClick: () => { decided = true; S.cropOn = false; S.crop = null; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
+      { label: 'この範囲で決定', kind: 'primary', onClick: () => { if (!crop) { toast('範囲をドラッグしてください', 'error'); return true; } decided = true; S.crop = crop; S.cropOn = true; setRecordingCrop(); R.dispatchEvent(new Event('change')); } },
     ],
-    onClose: () => { v.srcObject = null; },
+    onClose: () => { v.srcObject = null; onDone?.(decided); },
   });
   setTimeout(draw, 100);
 }
@@ -295,7 +317,7 @@ function sourceSwitcher(rec) {
     info ? h('div', { class: 'src-name' + (info.live ? '' : ' ng') }, icon(info.live ? 'check' : 'warn', 16), `${surfaceName(info.surface)}：${info.label || ''}`) : null,
     h('div', { class: 'sw-label' }, '録画したまま切り替え'),
     h('div', { class: 'sw-btns' }, MODES.map((m) => h('button', { class: 'btn sm', title: m.desc, onClick: () => pick(m) }, icon(m.icon, 14), m.id === 'tab' ? 'タブ' : m.id === 'window' ? 'ウィンドウ' : m.label)),
-      S.cropOn ? h('button', { class: 'btn sm ghost', onClick: openCropEditor }, '範囲を変える') : null),
+      S.cropOn ? h('button', { class: 'btn sm ghost', onClick: () => openCropEditor() }, '範囲を変える') : null),
     sysNote,
     h('p', { class: 'hint' }, `切り替えても同じファイルに続けて録画します。${rec.switches ? `（${rec.switches} 回切り替え済み）` : ''}`
       + (info?.surface === 'browser' ? 'タブは Chrome 上部の「このタブを代わりに共有」でも切り替えられます。' : '')));
