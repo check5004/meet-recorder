@@ -6,6 +6,8 @@ import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
 import { pwa } from '../pwa.js';
 import { pickMime } from '../recorder.js';
+import { isWindows, explorerReady, explorerSetup, explorerEvents } from '../explorer.js';
+import { openFolder, explorerSetupDialog } from './open.js';
 
 
 export function mountSettings(root) {
@@ -39,6 +41,11 @@ export function mountSettings(root) {
       section('保存先（PC）', [
         h('div', { class: 'kv' }, h('span', null, 'フォルダ'), h('span', { class: 'v' }, icon('folder', 16), store.dir ? (store.dir.name || '選んだフォルダ') : '未選択（ダウンロード保存）'),
           canPickFolder() ? h('button', { class: 'btn sm', onClick: () => chooseDir({ forceNew: !!store.dir }) }, store.dir ? '変更' : 'フォルダを選ぶ') : null),
+        store.dir && isWindows() ? h('div', { class: 'kv' }, h('span', null, 'エクスプローラーで開く'),
+          h('span', { class: 'v' }, explorerReady(store.dir.name) ? h('span', { class: 'chip ok' }, '設定済み') : h('span', { class: 'chip' }, '未設定'),
+            explorerReady(store.dir.name) ? h('code', { class: 'path' }, explorerSetup().path) : null),
+          h('button', { class: 'btn sm', onClick: () => explorerSetupDialog() }, explorerReady(store.dir.name) ? 'やり直す' : '設定する'),
+          explorerReady(store.dir.name) ? h('button', { class: 'btn sm', onClick: () => openFolder() }, icon('folder', 14), '開く') : null) : null,
         h('p', { class: 'hint' }, 'ファイル名は「日時_会議名_p01.mp4」（例：2026-12-17_0903_週次定例_p01.mp4）。日時が先頭なので、名前順に並べると時系列になります。'),
         field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（Meet なら会議名や会議コード）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
         field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
@@ -76,8 +83,9 @@ export function mountSettings(root) {
   const offS = onStore(render);
   driveEvents.addEventListener('change', render);
   pwa.addEventListener('change', render);
+  explorerEvents.addEventListener('change', render);
   const offL = onLog((line) => { const lg = page.querySelector('.log'); if (lg) { lg.textContent += '\n' + line; lg.scrollTop = lg.scrollHeight; } });
-  return () => { offS(); offL(); driveEvents.removeEventListener('change', render); pwa.removeEventListener('change', render); };
+  return () => { offS(); offL(); driveEvents.removeEventListener('change', render); pwa.removeEventListener('change', render); explorerEvents.removeEventListener('change', render); };
 }
 
 const section = (title, body) => h('section', { class: 'card set' }, h('h2', null, title), body);

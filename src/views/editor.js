@@ -13,7 +13,7 @@ import { Timeline } from '../editor/timeline.js';
 import { exportProject, exportBaseName, estimateBytes, outSizeFor } from '../editor/export.js';
 import { uploadEntry } from '../drive.js';
 import { openDriveDialog } from './dialogs.js';
-import { openFiles, openFolder, canOpenFolder, hasFolder } from './open.js';
+import { openFiles, openFolder, hasFolder } from './open.js';
 
 export function mountEditor(root, base) {
   if (!base || !LIB.has(base)) return mountPicker(root, base);
@@ -379,7 +379,7 @@ export function mountEditor(root, base) {
           h('p', { class: 'hint' }, store.dir ? `「${store.dir.name || '選んだフォルダ'}」に保存しました。` : 'ダウンロードしました。')),
         actions: [
           { label: 'ファイルを開く', icon: 'play', onClick: () => openFiles(e2) },
-          hasFolder(e2) && canOpenFolder() ? { label: 'フォルダを開く', icon: 'folder', onClick: () => openFolder() } : null,
+          hasFolder(e2) ? { label: 'フォルダを開く', icon: 'folder', onClick: () => openFolder() } : null,
           { label: 'ライブラリで見る', onClick: () => { location.hash = '#/library'; } },
           cfg.exportOpts.toDrive ? { label: '閉じる', kind: 'primary' } : { label: 'ドライブに保存', kind: 'primary', icon: 'drive', onClick: () => openDriveDialog(e2) },
         ].filter(Boolean),

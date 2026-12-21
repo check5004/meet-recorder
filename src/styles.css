@@ -261,6 +261,8 @@ button.thumb:hover { box-shadow: 0 0 0 2px var(--accent); }
 .player-audio { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 28px 16px; color: var(--sub); width: 100%; }
 .player-audio audio { width: min(520px, 100%); }
 .player-stage .alert { margin: 16px; }
+.explorer-setup .input.wide { width: 100%; font-family: ui-monospace, Consolas, monospace; }
+.explorer-setup .steps { margin: 4px 0 12px; padding-left: 22px; line-height: 1.9; }
 .player-name { margin: 8px 0 10px; font-size: 12.5px; color: var(--sub); word-break: break-all; font-family: ui-monospace, Consolas, monospace; }
 .open-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
 .open-item { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border: 1px solid var(--line2); background: var(--panel2); color: inherit; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; white-space: pre; }

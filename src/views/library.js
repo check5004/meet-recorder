@@ -4,7 +4,7 @@ import { unsavedEntries, LIB, libEvents, sortedEntries, scanFolder, ensureThumb,
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, entryDriveStatus, getToken, disconnect } from '../drive.js';
 import { openDriveDialog, confirmDelete, saveToFolderUI } from './dialogs.js';
-import { openFiles, openFolder, canOpenFolder, hasFolder } from './open.js';
+import { openFiles, openFolder, hasFolder } from './open.js';
 
 let query = '';
 
@@ -113,7 +113,7 @@ function buildCard(e) {
       prog.classList.toggle('error', !!p.error);
       const bar = prog.querySelector('.pbar'); bar.hidden = p.ratio == null; bar.firstChild.style.width = Math.round((p.ratio || 0) * 100) + '%';
     }
-    menu.querySelector('.m-folder').hidden = !hasFolder(e) || !canOpenFolder();
+    menu.querySelector('.m-folder').hidden = !hasFolder(e);
     btnDrive.disabled = e.state === 'uploading';
     btnSave.hidden = e.fromDir || !canPickFolder() || !e.files.some((f) => f.blob);
     btnDrive.querySelector('.lbl').textContent = e.state === 'error' ? '続きから保存' : ds === 'all' ? 'ドライブ（済）' : 'ドライブへ';
