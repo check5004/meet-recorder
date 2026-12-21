@@ -4,8 +4,8 @@ import { log, dlog, LOG_SESSION, pruneLogs, flushLogs, stashLogs, restoreStashed
 import { cfg } from './settings.js';
 import { S, R } from './recorder.js';
 import { store, downloadBlob } from './storage.js';
+import { APP_VERSION } from './version.js';
 
-export const APP_VERSION = '2.1.0';
 const HEARTBEAT_MS = 60_000;
 
 const mb = (b) => (b / 1048576).toFixed(1) + 'MB';

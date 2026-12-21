@@ -1,6 +1,7 @@
 // 会議レコーダー Service Worker
-// 更新するときは VERSION を上げる（ページ側に「更新があります」が出ます）
-const VERSION = '2026-12-21.4';
+// VERSION は build.mjs が「package.json の version + 中身のハッシュ」で書き換える（手で直さない）
+// 版を上げるときは npm run release -- patch|minor|major
+const VERSION = '2.10.0+a31d73d0';
 const CACHE = 'meet-recorder-' + VERSION;
 const ASSETS = [
   './',
@@ -26,9 +27,13 @@ self.addEventListener('activate', (e) => {
 });
 
 // 録画中に勝手に切り替わらないよう、ページから頼まれたときだけ新版に切り替える
-self.addEventListener('message', (e) => { if (e.data === 'skipWaiting') self.skipWaiting(); });
+self.addEventListener('message', (e) => {
+  if (e.data === 'skipWaiting') self.skipWaiting();
+  // 待機中の新版がどの版かをページに教える（「新しいバージョン 2.11.0 があります」の表示用）
+  else if (e.data === 'version') e.ports[0]?.postMessage(VERSION);
+});
 
-// キャッシュ優先（オフラインでも起動できる）。更新は sw.js の VERSION で行う
+// キャッシュ優先（オフラインでも起動できる）。更新は VERSION が変わったときに届く
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
