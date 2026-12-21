@@ -23,10 +23,13 @@ let current = null; // { id, unmount }
 
 function buildShell() {
   const side = h('nav', { id: 'side' },
-    h('div', { class: 'brand', title: '会議レコーダー' }, h('span', { class: 'logo' }), h('span', null, '会議', h('br'), 'レコーダー')),
-    NAV.map((n) => h('a', { class: 'nav', href: '#/' + n.id, 'data-nav': n.id }, icon(n.icon, 22), h('span', null, n.label), n.id === 'library' ? h('i', { class: 'badge', id: 'libBadge' }) : null)),
+    // アプリ名はメニューと見分けがつくよう区切り線で分け、押すと録画画面へ
+    h('a', { class: 'brand', href: '#/record', title: '会議レコーダー（録画画面へ）' }, h('span', { class: 'logo' }), h('span', null, '会議', h('br'), 'レコーダー')),
+    h('div', { class: 'nav-group' },
+      NAV.map((n) => h('a', { class: 'nav', href: '#/' + n.id, 'data-nav': n.id }, icon(n.icon, 22), h('span', null, n.label), n.id === 'library' ? h('i', { class: 'badge', id: 'libBadge' }) : null))),
     h('div', { class: 'grow' }),
-    h('a', { class: 'nav', href: '#/settings', 'data-nav': 'settings' }, icon('settings', 22), h('span', null, '設定')),
+    h('div', { class: 'nav-group' },
+      h('a', { class: 'nav', href: '#/settings', 'data-nav': 'settings' }, icon('settings', 22), h('span', null, '設定'))),
   );
   const pill = h('a', { id: 'recPill', href: '#/record', hidden: true }, h('span', { class: 'dot' }), h('span', { class: 'txt' }));
   document.body.append(h('div', { id: 'app' }, side, h('main', { id: 'view' })), pill);
