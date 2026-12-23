@@ -1,7 +1,7 @@
 // 設定画面
 import { h, icon, toast, getLogs, onLog, fill, confirmDialog, clearStoredLogs } from '../util.js';
 import { exportLogs } from '../debuglog.js';
-import { APP_VERSION, APP_DATE, CHANGELOG } from '../version.js';
+import { APP_VERSION, APP_DATE, CHANGELOG, GUIDE_URL } from '../version.js';
 import { cfg, saveCfg, PRESETS, applyPreset } from '../settings.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
@@ -60,7 +60,7 @@ export function mountSettings(root) {
         check('会議ごとにフォルダを分ける', cfg.gPerMeeting, (v) => setC({ gPerMeeting: v })),
         check('ドライブに保存できたら PC 側のファイルを削除する', cfg.gDeleteLocal, (v) => setC({ gDeleteLocal: v })),
         h('p', { class: 'hint' }, 'このアプリが作ったファイル以外、ドライブの中身は見えません（drive.file 権限）。クライアント ID の作り方は ',
-          h('a', { href: 'https://github.com/check5004/meet-recorder#readme', target: '_blank', rel: 'noopener' }, '使い方'), ' を見てください。'),
+          h('a', { href: GUIDE_URL + '#drive', target: '_blank', rel: 'opener' }, '使い方'), ' を見てください。'),
       ]),
       section('アプリ', [
         h('div', { class: 'kv' }, h('span', null, 'バージョン'), h('span', { class: 'v' }, h('b', null, APP_VERSION), APP_DATE ? `（${APP_DATE} 公開）` : '', pwa.installed ? '・インストール版' : '')),

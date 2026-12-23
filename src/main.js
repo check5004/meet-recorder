@@ -11,7 +11,7 @@ import { mountEditor } from './views/editor.js';
 import { mountSettings } from './views/settings.js';
 import { showFinishSheet } from './views/dialogs.js';
 import { initPWA } from './pwa.js';
-import { APP_VERSION } from './version.js';
+import { APP_VERSION, GUIDE_URL } from './version.js';
 import { initDebugLog, stateLine, exportLogs } from './debuglog.js';
 
 const NAV = [
@@ -30,6 +30,8 @@ function buildShell() {
       NAV.map((n) => h('a', { class: 'nav', href: '#/' + n.id, 'data-nav': n.id }, icon(n.icon, 22), h('span', null, n.label), n.id === 'library' ? h('i', { class: 'badge', id: 'libBadge' }) : null))),
     h('div', { class: 'grow' }),
     h('div', { class: 'nav-group' },
+      // rel=opener：インストール版でも、アプリの画面を置き換えずに別の窓で開く（録画は続く）
+      h('a', { class: 'nav', href: GUIDE_URL, target: '_blank', rel: 'opener', title: '使い方（別の窓で開きます）' }, icon('help', 22), h('span', null, '使い方')),
       h('a', { class: 'nav', href: '#/settings', 'data-nav': 'settings' }, icon('settings', 22), h('span', null, '設定'))),
     h('a', { class: 'ver', href: '#/settings', title: 'バージョン（押すと更新内容）', onClick: () => setTimeout(() => document.getElementById('changelog')?.scrollIntoView({ block: 'start' }), 50) }, 'v' + APP_VERSION),
   );

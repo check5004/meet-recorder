@@ -1,12 +1,13 @@
 {
   "name": "meet-recorder",
-  "version": "2.10.2",
+  "version": "2.11.0",
   "private": true,
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
     "dev": "node build.mjs --dev",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "guide-shots": "node scripts/guide-shots.mjs"
   },
   "dependencies": {
     "mediabunny": "1.66.8"

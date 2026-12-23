@@ -7,6 +7,7 @@ import { store, canPickFolder } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
 import { titleBox } from './titlebox.js';
 import { openFiles, openFolder, hasFolder } from './open.js';
+import { GUIDE_URL } from '../version.js';
 
 function kindPicker(e, initial) {
   const kinds = ['main', 'sys', 'mic'].filter((k) => e.files.some((f) => f.kind === k));
@@ -30,7 +31,7 @@ export function openDriveDialog(e) {
       title: 'Google ドライブ連携の初期設定がまだです',
       body: h('div', null,
         h('p', null, 'ドライブに保存するには、最初の 1 回だけ Google の「OAuth クライアント ID」を作って設定画面に入れる必要があります（10 分ほど）。'),
-        h('p', null, h('a', { href: 'https://github.com/check5004/meet-recorder#readme', target: '_blank', rel: 'noopener' }, '手順を見る'))),
+        h('p', null, h('a', { href: GUIDE_URL + '#drive', target: '_blank', rel: 'opener' }, '手順を見る'))),
       actions: [{ label: '閉じる' }, { label: '設定を開く', kind: 'primary', onClick: () => { location.hash = '#/settings'; } }],
     });
     return;

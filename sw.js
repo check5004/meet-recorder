@@ -1,7 +1,7 @@
 // 会議レコーダー Service Worker
 // VERSION は build.mjs が「package.json の version + 中身のハッシュ」で書き換える（手で直さない）
 // 版を上げるときは npm run release -- patch|minor|major
-const VERSION = '2.10.2+d63ee5d4';
+const VERSION = '2.11.0+075779a2';
 const CACHE = 'meet-recorder-' + VERSION;
 // ページ本体は './' だけで持つ。Cloudflare Pages は index.html を './' へ転送するため、
 // './index.html' をキャッシュすると「転送された応答」になり、2 回目からページが開けなくなる
@@ -37,8 +37,10 @@ self.addEventListener('message', (e) => {
 
 // キャッシュ優先（オフラインでも起動できる）。更新は VERSION が変わったときに届く
 self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // 使い方ページ（guide/）はアプリとは別のページなので、手を出さずそのまま読ませる
+  if (url.pathname.startsWith(new URL('./guide', self.location).pathname)) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const key = req.mode === 'navigate' ? PAGE : req;

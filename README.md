@@ -6,6 +6,7 @@ Google Meet などの会議を、画面と音声（相手の声＋自分の声�
 - 録画も編集も **PC の中だけ**で行います。Google ドライブには、**残したいものだけ**を自分で選んで保存します
 - 必要なもの：Windows 10 / 11 と **Google Chrome または Microsoft Edge（141 以降推奨）**
 - 公開 URL：https://rec.tates.app/
+- イラストと画面写真つきの使い方：https://rec.tates.app/guide/（アプリの左メニュー「使い方」からも開けます）
 
 ```
  録画 ──▶ 録画が終わったら 3 択 ──▶ 編集する ──▶ 書き出し ──▶ ドライブに保存
@@ -229,6 +230,7 @@ Windows 実機・マルチディスプレイ・本物の Google ドライブで�
 ## 開発メモ
 
 - ソースは `src/`。`npm install` → `npm run build` で `app.js` / `app.css` を作ります（Cloudflare Pages の `meet-recorder` が main のビルド済みファイルをそのまま https://rec.tates.app/ に配信。main に入ると自動で反映）
+- 使い方ページは `guide/`（ビルドなし）。アプリの見た目を変えたら `npm run guide-shots` で画面写真を撮り直す（Playwright と ffmpeg が必要。`npm run guide-shots -- setup` のように名前を付けると 1 枚だけ）
 - 1 ファイル版：`node build.mjs --single meet-recorder.html`
 - **バージョン管理**：番号は `package.json` の `version`（メジャー.マイナー.パッチ）がもと。変更を配るときは毎回上げる
   1. 作業中の変更点を `CHANGELOG.md` の `## 未リリース` の下に `- 〜` で書く

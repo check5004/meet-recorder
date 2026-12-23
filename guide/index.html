@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>会議レコーダーの使い方</title>
+<meta name="description" content="オンライン会議を画面・相手の声・自分の声ごと録画して、AI の議事録づくりに渡すブラウザアプリ「会議レコーダー」の紹介と使い方">
+<link rel="icon" href="../icons/favicon-32.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<svg id="defs" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- 登場人物（ページのイラストと、画面写真に映る見本の会議の両方で使う） -->
+  <symbol id="p-aoi" viewBox="0 0 160 160">
+    <path d="M44 64c0-30 16-44 37-44s37 14 37 44v34c0 8-6 12-14 12H57c-8 0-13-4-13-12z" fill="#4a2f27"/>
+    <path d="M70 84h22v32H70z" fill="#e2a583"/>
+    <path d="M12 160c2-32 26-46 56-50 4 9 22 9 26 0 30 4 53 18 55 50z" fill="#14a89a"/>
+    <path d="M94 110c30 4 53 18 55 50h-38c0-20-6-38-17-50z" fill="#0f8e83"/>
+    <ellipse cx="81" cy="66" rx="27" ry="31" fill="#f4bf9d"/>
+    <path d="M52 66c-2-28 12-40 29-40 18 0 31 12 29 40-8-4-13-13-15-22-8 12-26 18-43 22z" fill="#5c3b31"/>
+    <circle cx="71" cy="70" r="3" fill="#2b1c18"/><circle cx="92" cy="70" r="3" fill="#2b1c18"/>
+    <path d="M73 82q8 8 17 0" fill="none" stroke="#b4553f" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="64" cy="79" r="4.5" fill="#ee9b80" opacity=".6"/><circle cx="99" cy="79" r="4.5" fill="#ee9b80" opacity=".6"/>
+  </symbol>
+  <symbol id="p-ren" viewBox="0 0 160 160">
+    <path d="M69 84h23v34H69z" fill="#d79a76"/>
+    <path d="M10 160c2-32 26-44 57-49l14 14 13-14c31 5 54 17 56 49z" fill="#2c3a58"/>
+    <path d="M94 111c31 5 54 17 56 49h-40c-2-20-8-36-16-49z" fill="#222e48"/>
+    <path d="M67 108l14 18 13-18 6 6-13 24h-12L61 114z" fill="#fff"/>
+    <path d="M78 126h7l4 34H74z" fill="#e5383b"/>
+    <ellipse cx="81" cy="65" rx="27" ry="31" fill="#eeb48f"/>
+    <path d="M53 60c-5-26 10-42 30-41 20 0 32 14 27 41-3-3-4-9-5-14-14 2-32 0-43-7-3 6-6 13-9 21z" fill="#1f2230"/>
+    <g fill="none" stroke="#1f2230" stroke-width="2.6"><rect x="60" y="61" width="18" height="15" rx="6"/><rect x="85" y="61" width="18" height="15" rx="6"/><path d="M78 67h7"/></g>
+    <circle cx="69" cy="69" r="2.6" fill="#1f2230"/><circle cx="94" cy="69" r="2.6" fill="#1f2230"/>
+    <path d="M73 84q8 5 16 0" fill="none" stroke="#a24c37" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="p-mio" viewBox="0 0 160 160">
+    <circle cx="82" cy="18" r="15" fill="#8d4a2a"/>
+    <path d="M70 84h22v32H70z" fill="#c98962"/>
+    <path d="M12 160c2-32 26-46 56-50 4 9 22 9 26 0 30 4 53 18 55 50z" fill="#f2b134"/>
+    <path d="M94 110c30 4 53 18 55 50h-38c0-20-6-38-17-50z" fill="#dc9a1d"/>
+    <path d="M66 110c4 14 26 14 30 0l4 1c-3 21-35 21-38 0z" fill="#fff"/>
+    <ellipse cx="81" cy="66" rx="27" ry="31" fill="#e3a77e"/>
+    <path d="M52 68c-4-30 11-43 29-43s33 13 29 43c-4-10-9-20-14-26-10 5-21 6-30 2-6 6-11 14-14 24z" fill="#a4582f"/>
+    <circle cx="71" cy="70" r="3" fill="#3a1f12"/><circle cx="92" cy="70" r="3" fill="#3a1f12"/>
+    <path d="M72 81q9 12 18 0z" fill="#8f3527"/>
+    <circle cx="54" cy="82" r="3" fill="#e5383b"/><circle cx="109" cy="82" r="3" fill="#e5383b"/>
+  </symbol>
+  <symbol id="p-gen" viewBox="0 0 160 160">
+    <path d="M69 84h24v34H69z" fill="#d8a07f"/>
+    <path d="M10 160c2-32 27-46 57-50 5 10 23 10 28 0 30 4 53 18 55 50z" fill="#4d7c9b"/>
+    <path d="M95 110c30 4 53 18 55 50h-40c-1-20-6-38-15-50z" fill="#3f6883"/>
+    <path d="M64 108c4 15 30 15 34 0l4 4c-3 21-39 21-42 0z" fill="#dfe8ee"/>
+    <ellipse cx="81" cy="65" rx="28" ry="31" fill="#edb896"/>
+    <path d="M53 70c2 20 13 31 28 31s27-11 28-31c-5 8-11 9-28 9s-23-1-28-9z" fill="#c9ced6"/>
+    <path d="M52 60c-3-24 11-39 30-39 20 0 32 14 28 39-3-4-5-11-8-16-13-4-29-4-41 0-4 5-6 11-9 16z" fill="#d6dae0"/>
+    <circle cx="71" cy="66" r="3" fill="#33363d"/><circle cx="92" cy="66" r="3" fill="#33363d"/>
+    <path d="M74 86q7 5 14 0" fill="none" stroke="#99503c" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="p-me" viewBox="0 0 160 160">
+    <path d="M69 84h23v34H69z" fill="#e0a27f"/>
+    <path d="M10 160c2-32 26-46 56-50 5 10 24 10 29 0 30 4 53 18 55 50z" fill="#8b6cf0"/>
+    <path d="M95 110c30 4 53 18 55 50h-40c-1-20-6-38-15-50z" fill="#7355d6"/>
+    <path d="M62 107c5 17 34 17 38 0l7 6c-6 24-46 24-52 0z" fill="#a690f7"/>
+    <ellipse cx="81" cy="66" rx="27" ry="31" fill="#f3bd9a"/>
+    <path d="M52 62c-5-26 11-43 31-42 21 1 32 17 26 43-3-5-6-10-7-16-5 3-10 4-15 3 1-3 2-5 1-7-9 6-19 9-28 8-3 3-6 7-8 11z" fill="#33261f"/>
+    <circle cx="71" cy="70" r="3" fill="#2b1c18"/><circle cx="92" cy="70" r="3" fill="#2b1c18"/>
+    <path d="M73 82q8 8 17 0" fill="none" stroke="#b4553f" stroke-width="3" stroke-linecap="round"/>
+    <path d="M51 66c-2-34 14-51 30-51s32 17 30 51" fill="none" stroke="#111827" stroke-width="5"/>
+    <rect x="44" y="59" width="13" height="23" rx="6" fill="#111827"/><rect x="105" y="59" width="13" height="23" rx="6" fill="#111827"/>
+    <path d="M50 80c1 13 10 17 20 17" fill="none" stroke="#111827" stroke-width="3.5"/><circle cx="72" cy="97" r="4" fill="#e5383b"/>
+  </symbol>
+</svg>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="logo" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#111827"/><circle cx="32" cy="32" r="18" fill="none" stroke="#fff" stroke-width="3.5"/><circle cx="32" cy="32" r="12" fill="#e5383b"/></symbol>
+  <symbol id="wave" viewBox="0 0 120 48"><path d="M5 20v8M16 13v22M27 6v36M38 15v18M49 9v30M60 3v42M71 14v20M82 8v32M93 17v14M104 11v26M115 20v8" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></symbol>
+  <symbol id="paper" viewBox="0 0 100 124"><path d="M10 0h58l32 32v82a10 10 0 0 1-10 10H10a10 10 0 0 1-10-10V10A10 10 0 0 1 10 0z" fill="#fff"/><path d="M68 0l32 32H78a10 10 0 0 1-10-10z" fill="#cdd5e2"/></symbol>
+  <symbol id="folder" viewBox="0 0 200 150"><path d="M0 22A14 14 0 0 1 14 8h52l18 20h102a14 14 0 0 1 14 14v94a14 14 0 0 1-14 14H14a14 14 0 0 1-14-14z" fill="#d6971c"/><path d="M0 58a14 14 0 0 1 14-14h172a14 14 0 0 1 14 14v78a14 14 0 0 1-14 14H14a14 14 0 0 1-14-14z" fill="#f7bd43"/><path d="M14 44h172a14 14 0 0 1 14 14v6H0v-6a14 14 0 0 1 14-14z" fill="#fcd274"/></symbol>
+  <symbol id="hand" viewBox="0 0 48 56"><path d="M17 30V8a5 5 0 0 1 10 0v15l13 3c4 1 6 4 5 8l-3 13c-1 4-4 7-9 7H23c-4 0-6-1-8-4L4 35c-3-5 3-9 7-6z" fill="#fff" stroke="#111827" stroke-width="3" stroke-linejoin="round"/></symbol>
+  <symbol id="scissors" viewBox="0 0 64 64"><path d="M50 6L25 40M14 6l25 34" stroke="#cfd5df" stroke-width="7" stroke-linecap="round"/><circle cx="19" cy="49" r="9" fill="none" stroke="#e5383b" stroke-width="6"/><circle cx="45" cy="49" r="9" fill="none" stroke="#e5383b" stroke-width="6"/><circle cx="32" cy="31" r="3" fill="#111827"/></symbol>
+  <symbol id="warn" viewBox="0 0 64 58"><path d="M32 2l30 54H2z" fill="#f7bd43" stroke="#f7bd43" stroke-width="4" stroke-linejoin="round"/><path d="M32 20v18" stroke="#111827" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="48" r="3.5" fill="#111827"/></symbol>
+  <symbol id="ok" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#14a89a"/><path d="M11 21l6 7 12-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="spark" viewBox="0 0 40 40"><path d="M20 0c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20C12 18 18 12 20 0z" fill="currentColor"/></symbol>
+  <symbol id="bot" viewBox="0 0 160 150">
+    <path d="M80 8v20" stroke="#2c3a58" stroke-width="7"/><circle cx="80" cy="9" r="9" fill="#e5383b"/>
+    <rect x="4" y="66" width="20" height="38" rx="9" fill="#2c3a58"/><rect x="136" y="66" width="20" height="38" rx="9" fill="#2c3a58"/>
+    <rect x="16" y="26" width="128" height="112" rx="34" fill="#4f8cff"/><path d="M112 26a34 34 0 0 1 32 34v44a34 34 0 0 1-34 34H84c22-22 34-66 28-112z" fill="#3b74e6"/>
+    <rect x="32" y="50" width="96" height="56" rx="24" fill="#111827"/><circle cx="60" cy="76" r="8" fill="#7ff0e2"/><circle cx="100" cy="76" r="8" fill="#7ff0e2"/><path d="M70 91q10 7 20 0" fill="none" stroke="#7ff0e2" stroke-width="4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="minutes" viewBox="0 0 120 148"><path d="M12 0h70l38 38v98a12 12 0 0 1-12 12H12a12 12 0 0 1-12-12V12A12 12 0 0 1 12 0z" fill="#fff"/><path d="M82 0l38 38H94a12 12 0 0 1-12-12z" fill="#cdd5e2"/><text x="14" y="34" font-size="20" font-weight="900" fill="#111827">議事録</text><path d="M34 60h68M34 86h68M34 112h46" stroke="#a9b4c6" stroke-width="7" stroke-linecap="round"/><circle cx="18" cy="60" r="5.5" fill="#e5383b"/><circle cx="18" cy="86" r="5.5" fill="#e5383b"/><circle cx="18" cy="112" r="5.5" fill="#e5383b"/></symbol>
+  <symbol id="meet" viewBox="0 0 320 180"><rect width="320" height="180" rx="10" fill="#1b2130"/>
+    <rect x="8" y="8" width="148" height="78" rx="7" fill="#cfe9e5"/><rect x="164" y="8" width="148" height="78" rx="7" fill="#d5dceb"/><rect x="8" y="94" width="148" height="78" rx="7" fill="#fbe6bd"/><rect x="164" y="94" width="148" height="78" rx="7" fill="#d3e2ec"/>
+    <svg x="45" y="12" width="74" height="74"><use href="#p-aoi"/></svg><svg x="201" y="12" width="74" height="74"><use href="#p-ren"/></svg><svg x="45" y="98" width="74" height="74"><use href="#p-mio"/></svg><svg x="201" y="98" width="74" height="74"><use href="#p-gen"/></svg></symbol>
+</svg>
+<header class="top">
+  <a class="brand" href="./"><svg width="34" height="34"><use href="#logo"/></svg>会議レコーダー</a>
+  <nav class="scroll" aria-label="ページ内の目次">
+    <a href="#start">はじめかた</a><a href="#record">録画する</a><a href="#edit">編集する</a><a href="#files">保存する</a><a href="#ai">AI に渡す</a><a href="#help">困ったとき</a>
+  </nav>
+  <a class="open" href="../">アプリを開く</a>
+</header>
+
+<main>
+<section class="band hero">
+  <div class="wrap">
+    <div>
+      <h1>会議を録画して、<wbr>AI の議事録に<wbr>つなげるアプリ</h1>
+      <p>画面と、相手の声と、自分の声。オンライン会議をまるごと録画し、無音を削り、AI に渡せる大きさのファイルにします。Chrome か Edge で開くだけで使えます。</p>
+      <p class="cta"><a class="btn" href="../">アプリを開く</a><a class="btn line" href="#start">使い方を見る</a></p>
+      <ul class="facts"><li>無料</li><li>exe のダウンロードなし</li><li>録画は PC の中だけ</li></ul>
+    </div>
+    <svg class="art" viewBox="0 0 720 600" role="img" aria-label="ノートパソコンで開いた会議を録画し、動画・相手の声・自分の声の 3 つのファイルになる様子">
+      <circle cx="350" cy="280" r="272" fill="#bb1c22"/><circle cx="350" cy="280" r="238" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="20"/>
+      <path d="M0 500h720v84a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16z" fill="#8d1318"/><path d="M0 500h720v14H0z" fill="#a9181e"/>
+      <path d="M70 484h560l-60 32H130z" fill="#6f0d12"/>
+      <rect x="96" y="70" width="500" height="312" rx="20" fill="#111827"/><path d="M96 90a20 20 0 0 1 20-20h460a20 20 0 0 1 20 20v2H96z" fill="#2c3a58"/>
+      <use href="#meet" x="112" y="94" width="468" height="263"/>
+      <path d="M56 382h580l20 96a14 14 0 0 1-14 14H50a14 14 0 0 1-14-14z" fill="#d9dfe8"/><path d="M56 382h580l4 18H52z" fill="#b7c0ce"/><path d="M96 412h500l8 44H88z" fill="#9aa5b8"/><path d="M286 464h120l3 20H283z" fill="#b7c0ce"/>
+      <g transform="translate(112 34)"><rect width="196" height="58" rx="29" fill="#fff"/><circle cx="32" cy="29" r="12" fill="#e5383b" class="blink"/><text x="54" y="38" font-size="26" font-weight="900" fill="#111827">録画中</text><path d="M148 19v20M160 13v32M172 21v16" stroke="#14a89a" stroke-width="6" stroke-linecap="round"/></g>
+      <svg x="404" y="262" width="338" height="338"><use href="#p-me"/></svg>
+      <g color="#c4b2ff"><use href="#wave" x="600" y="236" width="112" height="45"/></g>
+      <g transform="translate(8 424) rotate(-7)"><use href="#paper" width="122" height="151"/><rect x="20" y="42" width="82" height="50" rx="8" fill="#e5383b"/><path d="M52 54l22 13-22 13z" fill="#fff"/><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">動画</text></g>
+      <g transform="translate(144 436) rotate(2)"><use href="#paper" width="122" height="151"/><g color="#14a89a"><use href="#wave" x="16" y="42" width="90" height="46"/></g><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">相手</text></g>
+      <g transform="translate(282 430) rotate(6)"><use href="#paper" width="122" height="151"/><g color="#8b6cf0"><use href="#wave" x="16" y="42" width="90" height="46"/></g><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">自分</text></g>
+    </svg>
+  </div>
+</section>
+
+<section class="band" id="flow">
+  <h2>録ってから議事録になるまで</h2>
+  <ol class="flow">
+    <li><svg viewBox="0 0 300 200" class="art r"><rect x="50" y="26" width="200" height="124" rx="12" fill="#111827"/><use href="#meet" x="58" y="34" width="184" height="104"/><path d="M128 150h44l8 24h-60z" fill="#8f9bb0"/><rect x="100" y="172" width="100" height="10" rx="5" fill="#6f7b91"/><circle cx="240" cy="140" r="34" fill="#fff"/><circle cx="240" cy="140" r="20" fill="#e5383b"/></svg>
+      <h3>録る</h3><p>会議のタブを選んで「録画開始」。あとは会議に集中できます。</p></li>
+    <li><svg viewBox="0 0 300 200" class="art k"><rect x="22" y="62" width="256" height="40" rx="8" fill="#2c3a58"/><rect x="22" y="110" width="256" height="40" rx="8" fill="#2c3a58"/><g color="#2dd4bf"><use href="#wave" x="28" y="66" width="80" height="32"/><use href="#wave" x="186" y="66" width="80" height="32"/></g><g color="#a78bfa"><use href="#wave" x="60" y="114" width="48" height="32"/><use href="#wave" x="200" y="114" width="60" height="32"/></g><rect x="116" y="54" width="62" height="104" rx="6" fill="#e5383b" fill-opacity=".45" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="8 6"/><svg x="112" y="14" width="70" height="70"><use href="#scissors"/></svg></svg>
+      <h3>整える</h3><p>誰も話していない時間を自動で見つけて、まとめてカット。</p></li>
+    <li><svg viewBox="0 0 300 200" class="art y"><use href="#paper" x="84" y="16" width="62" height="77"/><use href="#paper" x="150" y="28" width="62" height="77"/><path d="M106 42v26l22-13z" fill="#e5383b"/><g color="#14a89a"><use href="#wave" x="158" y="54" width="46" height="24"/></g><use href="#folder" x="58" y="50" width="184" height="138"/><svg x="206" y="134" width="50" height="50"><use href="#ok"/></svg></svg>
+      <h3>保存する</h3><p>PC のフォルダへ。残したいものだけ Google ドライブにも。</p></li>
+    <li><svg viewBox="0 0 300 200" class="art b"><use href="#bot" x="22" y="40" width="136" height="128"/><use href="#minutes" x="176" y="32" width="104" height="128"/><g color="#e5383b"><use href="#spark" x="150" y="20" width="32" height="32"/><use href="#spark" x="262" y="150" width="24" height="24"/></g></svg>
+      <h3>AI に渡す</h3><p>ファイルを AI に読み込ませて、議事録を書いてもらいます。</p></li>
+  </ol>
+</section>
+
+<section class="band tint" id="features">
+  <h2>会議の録画で困ることを、先回り</h2>
+  <div class="feats">
+    <article><svg viewBox="0 0 400 220" class="art t"><svg x="16" y="22" width="92" height="92"><use href="#p-aoi"/></svg><svg x="16" y="118" width="92" height="92"><use href="#p-me"/></svg><g color="#14a89a"><use href="#wave" x="120" y="46" width="110" height="44"/></g><g color="#8b6cf0"><use href="#wave" x="120" y="142" width="110" height="44"/></g><path d="M244 68h34m-10-10l12 10-12 10M244 164h34m-10-10l12 10-12 10" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><use href="#paper" x="298" y="22" width="74" height="92"/><use href="#paper" x="298" y="118" width="74" height="92"/><text x="335" y="80" font-size="24" font-weight="900" text-anchor="middle" fill="#0f8e83">相手</text><text x="335" y="176" font-size="24" font-weight="900" text-anchor="middle" fill="#7355d6">自分</text></svg>
+      <h3>相手の声と自分の声を、別々にも残す</h3><p>動画には両方を混ぜて入れ、声だけのファイルも 1 つずつ作れます。あとから片方だけ音量を変えられます。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art k"><rect x="26" y="70" width="348" height="116" rx="14" fill="#232a36"/><rect x="26" y="26" width="348" height="58" rx="14" fill="#4a3a12"/><use href="#warn" x="42" y="36" width="40" height="36"/><text x="94" y="63" font-size="22" font-weight="700" fill="#fcd274">相手の声が入っていません</text><text x="62" y="124" font-size="22" font-weight="700" fill="#2dd4bf">相手</text><rect x="124" y="108" width="212" height="18" rx="9" fill="#0d1016"/><text x="62" y="162" font-size="22" font-weight="700" fill="#a78bfa">自分</text><rect x="124" y="146" width="212" height="18" rx="9" fill="#0d1016"/><rect x="124" y="146" width="136" height="18" rx="9" fill="#22c55e"/></svg>
+      <h3>音が取れていないと、すぐ知らせる</h3><p>「録ったのに無音だった」を防ぐ警告です。会議のタブやウィンドウを録っていれば、録画には映りません。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art y"><rect x="30" y="36" width="340" height="46" rx="12" fill="#111827"/><text x="200" y="68" font-size="25" font-weight="900" text-anchor="middle" fill="#fff">72 分の会議</text><path d="M302 26v66" stroke="#e5383b" stroke-width="6" stroke-dasharray="10 7"/><path d="M166 94v24m-10-9l10 11 10-11M338 94v24m-10-9l10 11 10-11" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="30" y="132" width="262" height="58" rx="12" fill="#fff"/><text x="161" y="170" font-size="25" font-weight="900" text-anchor="middle" fill="#111827">p01　59 分</text><rect x="304" y="132" width="78" height="58" rx="12" fill="#fff"/><text x="343" y="170" font-size="25" font-weight="900" text-anchor="middle" fill="#111827">p02</text></svg>
+      <h3>59 分ごとに、ファイルを自動で分ける</h3><p>「1 時間まで」のような制限がある AI サービスにも渡せる長さです。分ける間隔は変えられます。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art v"><rect x="26" y="26" width="150" height="100" rx="10" fill="#fff"/><rect x="26" y="26" width="150" height="22" rx="10" fill="#8b6cf0"/><path d="M46 110V88M70 110V74M94 110V82M118 110V62M142 110V70" stroke="#a9c4fb" stroke-width="13"/><rect x="224" y="26" width="150" height="100" rx="10" fill="#fff"/><rect x="224" y="26" width="150" height="22" rx="10" fill="#14a89a"/><path d="M242 66h100M242 86h114M242 106h70" stroke="#cdd5e2" stroke-width="9" stroke-linecap="round"/><path d="M186 78h26m-9-9l11 9-11 9" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="26" y="152" width="348" height="42" rx="21" fill="#111827"/><circle cx="50" cy="173" r="9" fill="#e5383b"/><text x="70" y="181" font-size="22" font-weight="700" fill="#fff">同じ録画のまま続く</text></svg>
+      <h3>録る画面を、録画したまま切り替え</h3><p>途中で別のタブやウィンドウに移っても、録画を止めずに選び直せます。ファイルも分かれません。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art b"><rect x="30" y="112" width="340" height="30" rx="15" fill="#fff"/><rect x="30" y="112" width="252" height="30" rx="15" fill="#4f8cff"/><g fill="#111827"><path d="M88 112V62h6v50zM152 112V62h6v50zM216 112V62h6v50z"/></g><path d="M94 62l34 11-34 12zM158 62l34 11-34 12zM222 62l34 11-34 12z" fill="#14a89a"/><path d="M286 76l-16 34h20l-12 38 34-46h-20l14-26z" fill="#e5383b"/><text x="34" y="184" font-size="23" font-weight="900" fill="#111827">5 分ごとに確定</text></svg>
+      <h3>途中で落ちても、失うのは最後だけ</h3><p>保存先フォルダを選んでおくと、録画中も少しずつ書き込みます。ブラウザが落ちても、残りは PC に残ります。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art r"><rect x="92" y="34" width="216" height="134" rx="14" fill="#111827"/><rect x="104" y="46" width="192" height="110" rx="6" fill="#2c3a58"/><path d="M62 168h276l12 22a8 8 0 0 1-8 8H58a8 8 0 0 1-8-8z" fill="#8f9bb0"/><path d="M176 92v-10a24 24 0 0 1 48 0v10" fill="none" stroke="#fcd274" stroke-width="9"/><rect x="162" y="90" width="76" height="54" rx="11" fill="#f7bd43"/><circle cx="200" cy="112" r="7" fill="#111827"/><path d="M200 114v14" stroke="#111827" stroke-width="6" stroke-linecap="round"/></svg>
+      <h3>録画も編集も、PC の中だけで動く</h3><p>録画がどこかに自動で送られることはありません。Google ドライブに送るのは、自分で選んで押したときだけです。</p></article>
+  </div>
+</section>
+
+<section class="band" id="start">
+  <h2>はじめかた</h2>
+  <p class="lead">Windows 10 / 11 の Google Chrome か Microsoft Edge（141 以降がおすすめ）で開きます。</p>
+  <ol class="three">
+    <li><svg viewBox="0 0 400 240" class="art b"><rect x="30" y="34" width="340" height="172" rx="14" fill="#fff"/><path d="M30 48a14 14 0 0 1 14-14h312a14 14 0 0 1 14 14v36H30z" fill="#2c3a58"/><rect x="84" y="46" width="230" height="28" rx="14" fill="#fff"/><text x="102" y="67" font-size="20" font-weight="700" fill="#111827">rec.tates.app</text><circle cx="50" cy="60" r="6" fill="#ff8f8f"/><circle cx="68" cy="60" r="6" fill="#fcd274"/><use href="#logo" x="160" y="104" width="80" height="80"/></svg>
+      <h3>アプリのページを開く</h3><p><a href="../">rec.tates.app</a> を開くと、すぐに録画画面が出ます。会員登録はありません。</p></li>
+    <li><svg viewBox="0 0 400 240" class="art t"><rect x="30" y="40" width="340" height="50" rx="25" fill="#fff"/><text x="56" y="73" font-size="22" font-weight="700" fill="#5b6475">rec.tates.app</text><rect x="304" y="46" width="54" height="38" rx="12" fill="#ffd0cd"/><path d="M331 53v15m-7-6l7 7 7-7M320 76h22" fill="none" stroke="#c01f25" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><svg x="334" y="70" width="46" height="54"><use href="#hand"/></svg><rect x="30" y="164" width="340" height="50" rx="12" fill="#111827"/><g fill="#5b6a88"><rect x="118" y="175" width="28" height="28" rx="6"/><rect x="160" y="175" width="28" height="28" rx="6"/><rect x="254" y="175" width="28" height="28" rx="6"/></g><use href="#logo" x="198" y="162" width="46" height="46"/><path d="M221 102v40m-12-11l12 13 12-13" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <h3>アプリとしてインストール</h3><p>アドレスバー右端のアイコンを押します。タスクバーから起動でき、オフラインでも録画と編集ができます。しなくても使えます。</p></li>
+    <li><svg viewBox="0 0 400 240" class="art y"><use href="#folder" x="96" y="38" width="208" height="156"/><text x="200" y="152" font-size="34" font-weight="900" text-anchor="middle" fill="#7a5207">録画</text><svg x="272" y="150" width="60" height="60"><use href="#ok"/></svg></svg>
+      <h3>保存先フォルダを選ぶ</h3><p>録画画面の「フォルダを選ぶ」で、録画を入れるフォルダを決めます。次からは同じ場所に保存されます。</p></li>
+  </ol>
+</section>
+
+<section class="band red" id="record">
+  <h2>録画する</h2>
+  <p class="lead">やることは 3 つ。録るものを選ぶ、声のメーターを見る、録画開始を押す。</p>
+
+  <h3 class="sub">何を録るかを選ぶ</h3>
+  <div class="four">
+    <article class="best"><svg viewBox="0 0 280 170" class="art t"><rect x="30" y="24" width="220" height="126" rx="10" fill="#2c3a58"/><path d="M42 24h84a8 8 0 0 1 8 8v14H34V32a8 8 0 0 1 8-8z" fill="#fff"/><rect x="146" y="30" width="60" height="16" rx="5" fill="#4b5d85"/><circle cx="48" cy="35" r="5" fill="#e5383b"/><path d="M60 35h56" stroke="#9aa5b8" stroke-width="6" stroke-linecap="round"/><use href="#meet" x="36" y="50" width="208" height="96"/><rect x="31" y="21" width="106" height="26" rx="8" fill="none" stroke="#e5383b" stroke-width="5"/></svg>
+      <h4>会議のタブ <em>おすすめ</em></h4><p>会議をブラウザで開いているとき。相手の声だけがきれいに入ります。</p></article>
+    <article><svg viewBox="0 0 280 170" class="art v"><rect x="24" y="20" width="150" height="100" rx="9" fill="#fff" opacity=".7"/><rect x="66" y="42" width="190" height="112" rx="10" fill="#111827"/><use href="#meet" x="74" y="62" width="174" height="86"/><circle cx="80" cy="52" r="4" fill="#ff8f8f"/><circle cx="93" cy="52" r="4" fill="#fcd274"/><rect x="63" y="39" width="196" height="118" rx="12" fill="none" stroke="#e5383b" stroke-width="5"/></svg>
+      <h4>アプリのウィンドウ</h4><p>会議アプリを使っているとき。「システム音声も共有する」が出たら ON に。</p></article>
+    <article><svg viewBox="0 0 280 170" class="art b"><rect x="36" y="18" width="208" height="118" rx="10" fill="#111827"/><rect x="44" y="26" width="192" height="102" rx="4" fill="#4f8cff"/><rect x="58" y="40" width="96" height="62" rx="5" fill="#fff"/><use href="#meet" x="132" y="58" width="92" height="56"/><path d="M122 136h36l6 16h-48z" fill="#8f9bb0"/><rect x="33" y="15" width="214" height="124" rx="12" fill="none" stroke="#e5383b" stroke-width="5"/></svg>
+      <h4>画面全体</h4><p>ディスプレイ 1 枚をそのまま。「システム音声を共有」を ON に。</p></article>
+    <article><svg viewBox="0 0 280 170" class="art y"><rect x="36" y="18" width="208" height="118" rx="10" fill="#111827"/><rect x="44" y="26" width="192" height="102" rx="4" fill="#fff"/><path d="M58 44h60M58 60h44M58 76h52M58 92h36" stroke="#cdd5e2" stroke-width="7" stroke-linecap="round"/><use href="#meet" x="130" y="46" width="96" height="60"/><path d="M122 136h36l6 16h-48z" fill="#8f9bb0"/><rect x="124" y="40" width="108" height="72" fill="none" stroke="#e5383b" stroke-width="5" stroke-dasharray="11 7"/><svg x="222" y="100" width="36" height="42"><use href="#hand"/></svg></svg>
+      <h4>画面の一部</h4><p>画面を選んだあと、録りたい範囲をドラッグで囲みます。</p></article>
+  </div>
+
+  <div class="duo">
+    <div>
+      <h3 class="sub">いちばん大事なのは、音声のスイッチ</h3>
+      <p>「会議のタブ」を押すと、ブラウザの選択画面が開きます。会議のタブを選び、<strong>「タブの音声も共有する」を ON</strong> にしてから「共有」を押してください。</p>
+      <p>ここが OFF だと、相手の声が録れません。取れていないときは「相手の声だけ取り直す」から、画面はそのままで音声だけを選び直せます。</p>
+    </div>
+    <svg class="art" viewBox="0 0 560 380" role="img" aria-label="ブラウザの選択画面。会議のタブを選び、タブの音声も共有するを ON にして、共有を押す">
+      <rect x="10" y="14" width="540" height="356" rx="20" fill="#8d1318"/><rect x="10" y="6" width="540" height="356" rx="20" fill="#fff"/>
+      <text x="38" y="48" font-size="24" font-weight="900" fill="#111827">共有する内容を選択</text>
+      <text x="38" y="86" font-size="20" font-weight="700" fill="#1f5fe0">タブ</text><text x="116" y="86" font-size="20" fill="#5b6475">ウィンドウ</text><text x="250" y="86" font-size="20" fill="#5b6475">画面全体</text><path d="M34 98h48" stroke="#1f5fe0" stroke-width="5" stroke-linecap="round"/><path d="M30 101h500" stroke="#dfe4ec" stroke-width="2"/>
+      <rect x="30" y="116" width="226" height="42" rx="10" fill="#d9e6ff" stroke="#4f8cff" stroke-width="3"/><circle cx="52" cy="137" r="8" fill="#e5383b"/><text x="70" y="144" font-size="20" font-weight="700" fill="#111827">週次定例</text>
+      <circle cx="52" cy="184" r="8" fill="#b7c0ce"/><text x="70" y="191" font-size="20" fill="#5b6475">メール</text><circle cx="52" cy="226" r="8" fill="#b7c0ce"/><text x="70" y="233" font-size="20" fill="#5b6475">カレンダー</text>
+      <use href="#meet" x="276" y="116" width="254" height="143"/>
+      <rect x="22" y="284" width="334" height="62" rx="14" fill="#fff1c9" stroke="#f7bd43" stroke-width="4"/><rect x="38" y="299" width="58" height="32" rx="16" fill="#1f5fe0"/><circle cx="80" cy="315" r="12" fill="#fff"/><text x="108" y="323" font-size="22" font-weight="900" fill="#111827">タブの音声も共有する</text>
+      <rect x="428" y="292" width="102" height="46" rx="23" fill="#1f5fe0"/><text x="479" y="322" font-size="21" font-weight="700" text-anchor="middle" fill="#fff">共有</text>
+      <svg x="70" y="318" width="46" height="54"><use href="#hand"/></svg>
+    </svg>
+  </div>
+  <p class="note light">選択画面はイメージです。ブラウザの版によって文言や並びが少し変わります。</p>
+</section>
+
+<section class="band" id="screen">
+  <h3 class="sub">録画画面の見かた</h3>
+  <div class="tour">
+    <figure class="pins"><a href="img/setup.webp"><img src="img/setup.webp" width="2560" height="2048" alt="録画画面。左に録るもの、右に音声と画質、下に録画開始ボタンが並ぶ" loading="lazy"></a>
+      <b style="left:72%;top:4.5%">1</b><b style="left:23%;top:14.3%">2</b><b style="left:67%;top:14.3%">3</b><b style="left:71%;top:53.7%">4</b><b style="left:77%;top:75%">5</b><b style="left:63%;top:94.3%">6</b></figure>
+    <ol class="keys">
+      <li><strong>会議名</strong>空欄でも、録っているタブの名前から自動で付きます。</li>
+      <li><strong>何を録る？</strong>選ぶと、下に実際の映像が出ます。</li>
+      <li><strong>声のメーター</strong>緑のバーが動いていれば録れています。マイクは自動でつながります。</li>
+      <li><strong>画質</strong>議事録づくりなら「議事録向け」で十分です。</li>
+      <li><strong>分割と保存先</strong>59 分ごとに分けて、選んだフォルダに保存します。</li>
+      <li><strong>録画開始</strong>左に緑の OK が並んだら準備完了。画面を選ぶ前に押しても、選択画面が開いてそのまま始まります。</li>
+    </ol>
+  </div>
+
+  <div class="duo wide">
+    <figure><a href="img/region.webp"><img src="img/region.webp" width="2560" height="1600" alt="録る範囲を指定の画面。会議の資料だけをドラッグで囲んでいる" loading="lazy"></a></figure>
+    <div>
+      <h3 class="sub">資料だけを切り抜いて録る</h3>
+      <p>「画面の一部」か「範囲を指定」を選ぶと、実際の映像が大きく出ます。録りたい所をドラッグで囲み、「この範囲で決定」を押します。</p>
+      <p>録画中でも範囲は変えられます。倍率の違うディスプレイを並べていても、見えているとおりに切り抜きます。</p>
+    </div>
+  </div>
+
+  <div class="duo">
+    <div>
+      <h3 class="sub">画質は、用途で選ぶ</h3>
+      <p>1 時間録ったときの大きさの目安です。画面があまり動かない会議なら、もっと小さくなります。</p>
+    </div>
+    <div class="bars">
+      <div><span><strong>音声のみ</strong>議事録だけなら最小</span><i style="--w:2%"></i><b>約 30 MB</b></div>
+      <div class="on"><span><strong>議事録向け</strong>720p・5fps。はじめの設定</span><i style="--w:9%"></i><b>約 160 MB</b></div>
+      <div><span><strong>標準</strong>1080p・10fps</span><i style="--w:28%"></i><b>約 500 MB</b></div>
+      <div><span><strong>高画質</strong>1440p・30fps</span><i style="--w:100%"></i><b>約 1.8 GB</b></div>
+    </div>
+  </div>
+</section>
+
+<section class="band ink" id="recording">
+  <h3 class="sub">録画中にできること</h3>
+  <div class="tour">
+    <figure class="pins"><a href="img/recording.webp"><img src="img/recording.webp" width="2560" height="1880" alt="録画中の画面。中央に録画時間、下に声のメーターと録っている映像が出る" loading="lazy"></a>
+      <b style="left:78.5%;top:10.7%">1</b><b style="left:31%;top:40%">2</b><b style="left:74%;top:40%">3</b><b style="left:18%;top:49.5%">4</b><b style="left:89.5%;top:82%">5</b></figure>
+    <ol class="keys">
+      <li><strong>会議名はあとから変えられる</strong>止めたときに、ファイル名も新しい名前になります。</li>
+      <li><strong>一時停止と停止</strong>録りたくない話のあいだは「一時停止」。終わったら「停止して保存」。</li>
+      <li><strong>小窓モニター</strong>音量と警告だけの小さな窓を、いつも手前に出しておけます。</li>
+      <li><strong>声のメーター</strong>相手と自分、どちらの声が入っているかがひと目で分かります。</li>
+      <li><strong>録画したまま切り替え</strong>タブ、ウィンドウ、画面全体、画面の一部をその場で選び直せます。</li>
+    </ol>
+  </div>
+  <div class="two">
+    <figure><a href="img/titles.webp"><img src="img/titles.webp" width="2384" height="840" alt="会議名の欄を押すと、最近使った名前とよく使う単語の候補が出る" loading="lazy"></a><figcaption>会議名の欄を押すと、最近の名前やよく使う単語が候補に出ます。</figcaption></figure>
+    <figure><a href="img/warning.webp"><img class="crop" src="img/warning.webp" width="2560" height="1880" alt="相手の声が入っていませんという黄色い警告が出た録画中の画面" loading="lazy"></a><figcaption>声が入ってこないと、黄色い帯で知らせます。タブ名にも出ます。</figcaption></figure>
+  </div>
+  <div class="caution">
+    <svg class="art" viewBox="0 0 520 220" role="img" aria-label="会議側でミュートしていても、会議レコーダーにはマイクの声が入る">
+      <svg x="6" y="30" width="180" height="180"><use href="#p-me"/></svg>
+      <g color="#a78bfa"><use href="#wave" x="168" y="96" width="96" height="38"/></g>
+      <path d="M272 104l44-40M272 128l44 38" stroke="#8f9bb0" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 9"/>
+      <rect x="326" y="14" width="184" height="86" rx="14" fill="#232a36"/><circle cx="368" cy="57" r="25" fill="#e5383b"/><rect x="362" y="42" width="12" height="20" rx="6" fill="#fff"/><path d="M356 57a12 12 0 0 0 24 0M368 69v7M352 41l32 32" stroke="#fff" stroke-width="3.5" fill="none" stroke-linecap="round"/><text x="404" y="50" font-size="22" font-weight="700" fill="#fff">会議側</text><text x="404" y="78" font-size="22" fill="#cdd5e2">ミュート</text>
+      <rect x="326" y="120" width="184" height="86" rx="14" fill="#fff"/><use href="#logo" x="343" y="138" width="50" height="50"/><text x="404" y="156" font-size="22" font-weight="700" fill="#111827">録画には</text><text x="404" y="184" font-size="22" font-weight="900" fill="#c01f25">入ります</text>
+    </svg>
+    <div><h3>会議側でミュートしていても、自分の声は録音されます</h3><p>会議アプリのミュートと、会議レコーダーのマイクは別ものです。録りたくない場面では「一時停止」を押してください。</p></div>
+  </div>
+</section>
+
+<section class="band" id="finish">
+  <div class="duo wide">
+    <figure><a href="img/finish.webp"><img src="img/finish.webp" width="2560" height="1600" alt="録画が終わりましたの画面。編集する、Google ドライブに保存、PC に置いておくの 3 つから選ぶ" loading="lazy"></a></figure>
+    <div>
+      <h3 class="sub">止めたら、次にどうするかを選ぶ</h3>
+      <ul class="picks">
+        <li><strong>編集する</strong>無音を削ってから AI に渡したいとき</li>
+        <li><strong>Google ドライブに保存</strong>そのまま送って残したいとき</li>
+        <li><strong>PC に置いておく</strong>あとでライブラリから操作したいとき</li>
+        <li><strong>不要なので削除</strong>試し録りや失敗したとき</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band ink" id="edit">
+  <h2>編集する</h2>
+  <p class="lead">会議の前の待ち時間や、休憩、沈黙を削ります。元の録画は変わらず、書き出したものが別のファイルになります。</p>
+
+  <div class="demo" id="demo">
+    <div class="demo-head"><p><span>元の長さ</span><b>1:12:00</b></p><svg viewBox="0 0 40 20" width="40" height="20"><path d="M2 10h32m-8-7l9 7-9 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg><p><span>書き出し後</span><b id="demoLen">1:12:00</b></p><button type="button" id="demoBtn" aria-pressed="false">無音をカットする</button></div>
+    <div class="track" id="demoTrack" role="img" aria-label="72 分の会議。誰も話していない区間が 5 か所ある"></div>
+    <p class="demo-key"><span class="s">相手の声</span><span class="m">自分の声</span><span class="q">誰も話していない時間</span></p>
+  </div>
+
+  <div class="tour">
+    <figure class="pins"><a href="img/autocut.webp"><img src="img/autocut.webp" width="2560" height="2120" alt="編集画面。左にプレビュー、右に自動カットの設定、下に映像と声のタイムライン" loading="lazy"></a>
+      <b style="left:97%;top:44.6%">1</b><b style="left:71.5%;top:89%">2</b><b style="left:72%;top:62.5%">3</b><b style="left:12.5%;top:78.5%">4</b><b style="left:88%;top:2.9%">5</b></figure>
+    <ol class="keys">
+      <li><strong>候補を探す</strong>無音で、画面も動いていない時間を探します。長さや音量の条件は上のつまみで変えられます。</li>
+      <li><strong>黄色い枠が候補</strong>クリックで選ぶ、外す。前後を再生して確かめられます。</li>
+      <li><strong>選んだ所をカット</strong>一覧の下のボタンでまとめて削ります。Ctrl+Z でいつでも戻せます。</li>
+      <li><strong>声と映像のタイムライン</strong>相手の声、自分の声、画面の変化が、時間の順に並びます。</li>
+      <li><strong>書き出し</strong>動画（MP4）か、音声のみ（M4A）を選んで保存します。</li>
+    </ol>
+  </div>
+
+  <div class="duo wide">
+    <figure><a href="img/edited.webp"><img src="img/edited.webp" width="2560" height="1720" alt="カットと分割をしたあとの編集画面。赤い斜線がカット、オレンジの線が分割点" loading="lazy"></a></figure>
+    <div>
+      <h3 class="sub">長い会議は、話の切れ目で分ける</h3>
+      <p>赤い斜線がカットした所、オレンジの線がファイルの分かれ目です。書き出し後が 59 分を超えるときは、近くの静かな所で自動的に分かれます。</p>
+      <p>線はドラッグで動かせます。S キーで、いま見ている所にも足せます。</p>
+    </div>
+  </div>
+
+  <div class="cards3">
+    <article><svg viewBox="0 0 360 170" class="art k2"><rect x="20" y="58" width="320" height="56" rx="8" fill="#2c3a58"/><g color="#2dd4bf"><use href="#wave" x="28" y="66" width="100" height="40"/><use href="#wave" x="132" y="66" width="100" height="40"/><use href="#wave" x="236" y="66" width="98" height="40"/></g><rect x="118" y="50" width="112" height="72" fill="#4f8cff" fill-opacity=".4" stroke="#8fb4ff" stroke-width="4"/><svg x="214" y="104" width="44" height="52"><use href="#hand"/></svg><rect x="148" y="8" width="52" height="34" rx="8" fill="#fff"/><text x="174" y="33" font-size="22" font-weight="900" text-anchor="middle" fill="#111827">X</text></svg><h4>自分で範囲を選んでカット</h4><p>タイムラインをドラッグして X キー。カットの端は引っぱって調整、ダブルクリックで元に戻ります。</p></article>
+    <article><svg viewBox="0 0 360 170" class="art k2"><text x="24" y="58" font-size="22" font-weight="700" fill="#2dd4bf">相手</text><rect x="90" y="44" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="44" width="180" height="12" rx="6" fill="#2dd4bf"/><circle cx="270" cy="50" r="15" fill="#fff"/><text x="24" y="124" font-size="22" font-weight="700" fill="#a78bfa">自分</text><rect x="90" y="110" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="110" width="84" height="12" rx="6" fill="#a78bfa"/><circle cx="174" cy="116" r="15" fill="#fff"/></svg><h4>声の大きさを、別々に調整</h4><p>「相手の声が小さい」「自分のマイクが大きい」を直せます。片方だけ消すこともできます。</p></article>
+    <article><a href="img/export.webp"><img src="img/export.webp" width="2560" height="1720" alt="書き出しの画面。動画か音声のみを選び、長さ・ファイル数・合計サイズの目安が出る" loading="lazy"></a><h4>書き出す前に、大きさが分かる</h4><p>解像度やフレームレートを下げると小さくなります。合計サイズの目安を見ながら決められます。</p></article>
+  </div>
+
+  <h3 class="sub">覚えておくと速いキー</h3>
+  <dl class="kbd">
+    <div><dt><kbd>Space</kbd></dt><dd>再生・停止</dd></div><div><dt><kbd>←</kbd><kbd>→</kbd></dt><dd>1 秒移動<br>Shift で 10 秒</dd></div><div><dt><kbd>X</kbd></dt><dd>選んだ範囲をカット</dd></div><div><dt><kbd>S</kbd></dt><dd>ここで分割</dd></div><div><dt><kbd>Ctrl</kbd><kbd>Z</kbd></dt><dd>元に戻す</dd></div><div><dt><kbd>+</kbd><kbd>-</kbd></dt><dd>拡大・縮小<br>0 で全体表示</dd></div><div><dt><kbd>F</kbd></dt><dd>プレビューを大きく</dd></div>
+  </dl>
+</section>
+
+<section class="band" id="files">
+  <h2>保存する</h2>
+  <p class="lead">ファイル名は日時から始まるので、名前順に並べるだけで時系列になります。</p>
+  <div class="fname" role="img" aria-label="ファイル名 2026-12-23_1000_週次定例_p01.mp4 の読み方">
+    <div class="d"><b>2026-12-23_1000</b><span>録り始めた日時</span></div><div class="n"><b>_週次定例</b><span>会議名</span></div><div class="p"><b>_p01</b><span>何番目のファイルか</span></div><div class="e"><b>.mp4</b><span>動画</span></div>
+  </div>
+  <ul class="kinds">
+    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="44" width="64" height="42" rx="7" fill="#e5383b"/><path d="M43 54l18 11-18 11z" fill="#fff"/></svg><div><code>…_p01.mp4</code><p>画面と、両方の声を混ぜた音。<strong>AI に渡すのはこれ</strong></p></div></li>
+    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#14a89a"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_相手.m4a</code><p>相手の声だけ</p></div></li>
+    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#8b6cf0"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_自分.m4a</code><p>自分の声だけ</p></div></li>
+  </ul>
+
+  <div class="duo wide">
+    <figure><a href="img/library.webp"><img src="img/library.webp" width="2560" height="1600" alt="ライブラリ。録画がサムネイル付きで並び、開く、編集、ドライブへのボタンがある" loading="lazy"></a></figure>
+    <div>
+      <h3 class="sub">録った会議は、ライブラリに並ぶ</h3>
+      <p>「開く」でその場で再生、「編集」で編集画面へ、「ドライブへ」で Google ドライブに送れます。会議名はクリックして書き換えられ、PC のファイル名も一緒に変わります。</p>
+      <p>右上のフォルダ名を押すと、保存先がエクスプローラーで開きます。最初の 1 回だけ、画面の案内に沿って設定ファイルを開いてください。</p>
+    </div>
+  </div>
+
+  <div class="caution soft">
+    <svg class="art" viewBox="0 0 520 200" role="img" aria-label="フォルダを選んでいない録画は、アプリを閉じると消える">
+      <rect x="20" y="24" width="200" height="140" rx="14" fill="#111827"/><rect x="20" y="24" width="200" height="28" rx="12" fill="#2c3a58"/><path d="M196 32l12 12M208 32l-12 12" stroke="#fff" stroke-width="4" stroke-linecap="round"/><use href="#paper" x="88" y="66" width="64" height="80" opacity=".95"/><path d="M110 92v28l22-14z" fill="#e5383b"/><svg x="194" y="38" width="44" height="52"><use href="#hand"/></svg>
+      <path d="M244 96h46m-14-12l15 12-15 12" fill="none" stroke="#111827" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M340 44h60l32 32v80a10 10 0 0 1-10 10h-82a10 10 0 0 1-10-10V54a10 10 0 0 1 10-10z" fill="none" stroke="#8a6a17" stroke-width="5" stroke-dasharray="12 9"/><text x="381" y="122" font-size="25" font-weight="900" text-anchor="middle" fill="#8a4b00">消える</text>
+    </svg>
+    <div><h3>「PC に未保存」と出たら、閉じる前に保存</h3><p>保存先フォルダを選ばずに録った録画は、アプリを閉じると消えます。録画完了の画面かライブラリの「PC に保存」を押せば、あとからでもフォルダに入れられます。</p></div>
+  </div>
+
+  <details id="drive">
+    <summary>Google ドライブに保存するための準備（最初の 1 回・10 分ほど）</summary>
+    <p>自分の Google アカウントに、このアプリを登録します。無料です。アプリが触れるのは、このアプリが作ったファイルだけです。</p>
+    <ol>
+      <li><a href="https://console.cloud.google.com/">Google Cloud</a> で「新しいプロジェクト」を作る</li>
+      <li>「API とサービス」の「ライブラリ」で <b>Google Drive API</b> を有効にする</li>
+      <li>「Google Auth Platform」を開始し、アプリ名とメールを入れる。対象は、会社の Google Workspace なら「内部」、個人の Gmail なら「外部」</li>
+      <li>「外部」にしたときだけ、「テストユーザー」に自分の Gmail を足す</li>
+      <li>「クライアントを作成」で種類を「ウェブ アプリケーション」、承認済みの JavaScript 生成元を <code>https://rec.tates.app</code> にする</li>
+      <li>できた<b>クライアント ID</b> を、会議レコーダーの「設定」の「Google ドライブ」に貼る</li>
+    </ol>
+    <p>途中で「Google はこのアプリを確認していません」と出ます。自分で登録したものなので「続行」で進めます。</p>
+  </details>
+</section>
+
+<section class="band blue" id="ai">
+  <div class="duo">
+    <svg class="art" viewBox="0 0 560 330" role="img" aria-label="動画ファイルを AI に渡すと、議事録になる">
+      <use href="#paper" x="16" y="92" width="122" height="151"/><rect x="38" y="140" width="78" height="50" rx="8" fill="#e5383b"/><path d="M68 152l22 13-22 13z" fill="#fff"/><text x="77" y="224" font-size="24" font-weight="900" text-anchor="middle" fill="#111827">mp4</text>
+      <path d="M150 168h34m-11-11l13 11-13 11M382 168h22m-11-11l13 11-13 11" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse cx="284" cy="284" rx="88" ry="14" fill="#1a4bb8"/><use href="#bot" x="196" y="86" width="178" height="184"/>
+      <use href="#minutes" x="418" y="80" width="134" height="165"/>
+      <g color="#fcd274"><use href="#spark" x="376" y="40" width="44" height="44"/><use href="#spark" x="180" y="60" width="28" height="28"/><use href="#spark" x="524" y="250" width="30" height="30"/></g>
+    </svg>
+    <div>
+      <h2>AI に渡して、議事録に</h2>
+      <p>動画（または音声）を読み込める AI サービスに、書き出したファイルを添付します。Gemini なら、Google ドライブに保存したファイルをそのまま選べます。</p>
+      <p>ファイルが分かれているときは、p01、p02 の順に全部渡してください。</p>
+    </div>
+  </div>
+  <div class="prompt"><div><h3>頼みかたの例</h3><button type="button" id="copy">コピー</button></div>
+    <p id="prompt">添付は会議の録画です。次の順で議事録を作ってください。
+1. 会議の目的
+2. 決まったこと
+3. 宿題（担当者と期限つき）
+4. 話し合いの要点
+5. 次回までに決めること
+聞き取れなかった所は推測せず、「不明」と書いてください。</p></div>
+</section>
+
+<section class="band" id="first">
+  <h2>本番の前に、1 分だけ試し録り</h2>
+  <ol class="four checks">
+    <li><svg viewBox="0 0 280 150" class="art t"><svg x="20" y="26" width="120" height="120"><use href="#p-ren"/></svg><g color="#14a89a"><use href="#wave" x="144" y="52" width="114" height="46"/></g></svg><p>動画サイトなどを流して、<strong>相手の声</strong>のメーターが動く</p></li>
+    <li><svg viewBox="0 0 280 150" class="art v"><svg x="20" y="26" width="120" height="120"><use href="#p-me"/></svg><g color="#8b6cf0"><use href="#wave" x="144" y="52" width="114" height="46"/></g></svg><p>話しかけて、<strong>自分の声</strong>のメーターが動く</p></li>
+    <li><svg viewBox="0 0 280 150" class="art r"><circle cx="140" cy="75" r="54" fill="#fff"/><circle cx="140" cy="75" r="42" fill="none" stroke="#e5383b" stroke-width="10" stroke-dasharray="198 66" transform="rotate(-90 140 75)"/><text x="140" y="85" font-size="28" font-weight="900" text-anchor="middle" fill="#111827">1 分</text></svg><p>録画して、止める</p></li>
+    <li><svg viewBox="0 0 280 150" class="art y"><rect x="46" y="20" width="188" height="110" rx="12" fill="#111827"/><path d="M120 48v54l46-27z" fill="#fff"/><svg x="206" y="92" width="48" height="48"><use href="#ok"/></svg></svg><p>ライブラリの「開く」で、<strong>両方の声</strong>が聞こえる</p></li>
+  </ol>
+</section>
+
+<section class="band tint" id="help">
+  <h2>困ったとき</h2>
+  <div class="qa">
+    <article><h3>相手の声が「未取得」のまま</h3><p>選択画面で音声のスイッチが OFF だった可能性があります。「相手の声だけ取り直す」を押し、「画面全体」と「システム音声を共有」を選ぶと、音声だけ入れ直せます。</p></article>
+    <article><h3>マイクにつながらない</h3><p>アドレスバー左のアイコンを押し、「マイク」を「許可」にしてから「マイクに接続」を押します。</p></article>
+    <article><h3>録画が勝手に止まった</h3><p>会議のタブやウィンドウを閉じる、ブラウザの「共有を停止」を押す、アプリを閉じる、のどれかで録画は終わります。そこまでの分は保存されています（アプリを閉じたときは、保存先フォルダに書き込み済みの分）。</p></article>
+    <article><h3>別のタブを見ていても平気？</h3><p>大丈夫です。最小化しても録画は続きます。アプリ自体は閉じないでください。</p></article>
+    <article><h3>書き出しが終わらない</h3><p>長い会議は数分かかります。書き出し中は、編集画面を開いたままにしてください。</p></article>
+    <article><h3>原因が分からない</h3><p>「設定」の「ログ」から「ログを保存」を押すと、録画の状態を記録したテキストが保存されます。会議の音声や画面の中身は入りません。</p></article>
+  </div>
+</section>
+
+<section class="band red end">
+  <div class="wrap">
+    <svg class="crowd" viewBox="0 0 700 170" aria-hidden="true"><svg x="0" y="10" width="160" height="160"><use href="#p-aoi"/></svg><svg x="135" y="10" width="160" height="160"><use href="#p-ren"/></svg><svg x="270" y="10" width="160" height="160"><use href="#p-me"/></svg><svg x="405" y="10" width="160" height="160"><use href="#p-mio"/></svg><svg x="540" y="10" width="160" height="160"><use href="#p-gen"/></svg></svg>
+    <div><h2>録る前に、ひとこと</h2><p>会議を録画するときは、参加者に伝えて、会社や相手のルールに従ってください。</p><p class="cta"><a class="btn" href="../">アプリを開く</a></p></div>
+  </div>
+</section>
+</main>
+<footer class="band"><p>会議レコーダー　Windows 10 / 11、Google Chrome・Microsoft Edge 用</p><p>画面写真の会議と人物は見本です。</p></footer>
+<script src="guide.js"></script>
+</body>
+</html>
