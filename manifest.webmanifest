@@ -2,7 +2,7 @@
   "id": "./",
   "name": "会議レコーダー",
   "short_name": "会議レコーダー",
-  "description": "Google Meet などの会議を、画面・相手の声・自分の声ごと録画するツール",
+  "description": "オンライン会議を、画面・相手の声・自分の声ごと録画するツール",
   "lang": "ja",
   "start_url": "./",
   "scope": "./",

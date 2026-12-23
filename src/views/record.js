@@ -10,8 +10,8 @@ import { autoTitle, baseFor } from '../naming.js';
 import { titleBox } from './titlebox.js';
 
 const MODES = [
-  { id: 'tab', surface: 'browser', icon: 'tab', label: 'Meet のタブ', desc: '相手の声だけをきれいに録れる', badge: 'おすすめ' },
-  { id: 'window', surface: 'window', icon: 'window', label: 'アプリのウィンドウ', desc: 'Meet アプリや別ウィンドウ' },
+  { id: 'tab', surface: 'browser', icon: 'tab', label: '会議のタブ', desc: '相手の声だけをきれいに録れる', badge: 'おすすめ' },
+  { id: 'window', surface: 'window', icon: 'window', label: 'アプリのウィンドウ', desc: '会議アプリや別ウィンドウ' },
   { id: 'monitor', surface: 'monitor', icon: 'monitor', label: '画面全体', desc: 'ディスプレイ 1 枚ぶん' },
   { id: 'region', surface: 'monitor', icon: 'crop', label: '画面の一部', desc: '範囲を指定して録る' },
 ];
@@ -123,7 +123,7 @@ function renderSetup(refs, rerender, nb) {
     (v) => { cfg.useMic = v; saveCfg(); if (v && !S.micTrack) connectMic(); rerender(); }, 'micGain');
   const sep = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.separate, onChange: (e) => { cfg.separate = e.target.checked; saveCfg(); rerender(); } }),
     h('span', null, '相手の声・自分の声を', h('b', null, '別ファイルでも'), '残す（編集で音量を個別に調整できます）'));
-  const card2 = card('2', '音声', [sysRow, micRow, sep], 'Meet 側でミュートしていても、自分の声は録音されます。');
+  const card2 = card('2', '音声', [sysRow, micRow, sep], '会議側でミュートしていても、自分の声は録音されます。');
 
   // --- 3. 保存 ---
   const presets = h('div', { class: 'seg presets' }, Object.entries(PRESETS).map(([k, p]) =>
@@ -190,12 +190,12 @@ function card(no, title, body, foot) {
   return h('section', { class: 'card step' }, h('h2', null, h('span', { class: 'no' }, no), title), h('div', { class: 'card-body' }, body), foot ? h('p', { class: 'hint foot' }, foot) : null);
 }
 function tipTab() {
-  return h('details', { class: 'tip' }, h('summary', null, 'Meet のタブの選び方'),
+  return h('details', { class: 'tip' }, h('summary', null, '会議のタブの選び方'),
     h('ol', null,
-      h('li', null, 'Meet を Chrome / Edge で開いておく（このアプリとは別のウィンドウだと楽です）'),
-      h('li', null, '「Meet のタブ」を押す → 一覧から Meet のタブを選ぶ'),
+      h('li', null, '会議を Chrome / Edge で開いておく（このアプリとは別のウィンドウだと楽です）'),
+      h('li', null, '「会議のタブ」を押す → 一覧から会議のタブを選ぶ'),
       h('li', null, h('b', null, '「タブの音声も共有する」を ON'), ' にして「共有」')),
-    h('p', { class: 'hint' }, 'このアプリの画面は録画に映りません。自分が画面共有しても、Meet に映っていればそのまま録れます。'));
+    h('p', { class: 'hint' }, 'このアプリの画面は録画に映りません。自分が画面共有しても、会議の画面に映っていればそのまま録れます。'));
 }
 function audioRow(refs, kind, label, sub, enabled, ok, status, extra, onToggle, gainKey) {
   const bar = h('i'); const db = h('span', { class: 'db' }, '—');

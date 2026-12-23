@@ -37,7 +37,7 @@ export function mountSettings(root) {
         field('自分の声がこの秒数入らなかったら', num(cfg.micWarnSec, 10, 7200, (v) => setC({ micWarnSec: v }), '秒')),
         check('Windows の通知も出す', cfg.notify, async (v) => { setC({ notify: v }); if (v && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission(); }),
         check('警告音を鳴らす（このアプリの音は録音されません。スピーカーだとマイクに入ることがあります）', cfg.beep, (v) => setC({ beep: v })),
-        h('p', { class: 'hint' }, '警告はこのアプリの画面・タブ名（タスクバー）・小窓モニターに出ます。Meet のタブやウィンドウを録っていれば録画には映りません。'),
+        h('p', { class: 'hint' }, '警告はこのアプリの画面・タブ名（タスクバー）・小窓モニターに出ます。会議のタブやウィンドウを録っていれば録画には映りません。'),
       ]),
       section('保存先（PC）', [
         h('div', { class: 'kv' }, h('span', null, 'フォルダ'), h('span', { class: 'v' }, icon('folder', 16), store.dir ? (store.dir.name || '選んだフォルダ') : '未選択（ダウンロード保存）'),
@@ -48,7 +48,7 @@ export function mountSettings(root) {
           h('button', { class: 'btn sm', onClick: () => explorerSetupDialog() }, explorerReady(store.dir.name) ? 'やり直す' : '設定する'),
           explorerReady(store.dir.name) ? h('button', { class: 'btn sm', onClick: () => openFolder() }, icon('folder', 14), '開く') : null) : null,
         h('p', { class: 'hint' }, 'ファイル名は「日時_会議名_p01.mp4」（例：2026-12-17_0903_週次定例_p01.mp4）。日時が先頭なので、名前順に並べると時系列になります。'),
-        field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（Meet なら会議名や会議コード）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
+        field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（会議名や会議コードなど）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
         field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
       ]),
       section('Google ドライブ', [

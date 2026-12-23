@@ -1,7 +1,7 @@
 // 会議レコーダー Service Worker
 // VERSION は build.mjs が「package.json の version + 中身のハッシュ」で書き換える（手で直さない）
 // 版を上げるときは npm run release -- patch|minor|major
-const VERSION = '2.10.1+5680ffce';
+const VERSION = '2.10.2+d63ee5d4';
 const CACHE = 'meet-recorder-' + VERSION;
 // ページ本体は './' だけで持つ。Cloudflare Pages は index.html を './' へ転送するため、
 // './index.html' をキャッシュすると「転送された応答」になり、2 回目からページが開けなくなる
