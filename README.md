@@ -230,6 +230,7 @@ Windows 実機・マルチディスプレイ・本物の Google ドライブで�
 ## 開発メモ
 
 - ソースは `src/`。`npm install` → `npm run build` で `app.js` / `app.css` を作ります（Cloudflare Pages の `meet-recorder` が main のビルド済みファイルをそのまま https://rec.tates.app/ に配信。main に入ると自動で反映）
+  - 反映されないとき：[GitHub のアプリ設定](https://github.com/settings/installations)の「Cloudflare Workers and Pages」→「Configure」→「Repository access」に `meet-recorder` が入っているか確認する
 - 使い方ページは `guide/`（ビルドなし）。アプリの見た目を変えたら `npm run guide-shots` で画面写真を撮り直す（Playwright と ffmpeg が必要。`npm run guide-shots -- setup` のように名前を付けると 1 枚だけ）
 - 1 ファイル版：`node build.mjs --single meet-recorder.html`
 - **バージョン管理**：番号は `package.json` の `version`（メジャー.マイナー.パッチ）がもと。変更を配るときは毎回上げる
