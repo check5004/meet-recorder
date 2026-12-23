@@ -5,7 +5,7 @@ Google Meet などの会議を、画面と音声（相手の声＋自分の声�
 - ブラウザだけで動き、**アプリとしてインストール**（PWA）もできます。exe ではないので「ネットから落とした実行ファイル」の警告（SmartScreen）は出ません
 - 録画も編集も **PC の中だけ**で行います。Google ドライブには、**残したいものだけ**を自分で選んで保存します
 - 必要なもの：Windows 10 / 11 と **Google Chrome または Microsoft Edge（141 以降推奨）**
-- 公開 URL：https://check5004.github.io/meet-recorder/
+- 公開 URL：https://rec.tates.app/
 
 ```
  録画 ──▶ 録画が終わったら 3 択 ──▶ 編集する ──▶ 書き出し ──▶ ドライブに保存
@@ -17,7 +17,7 @@ Google Meet などの会議を、画面と音声（相手の声＋自分の声�
 
 ## 1. 起動・インストール
 
-1. Chrome / Edge で https://check5004.github.io/meet-recorder/ を開く
+1. Chrome / Edge で https://rec.tates.app/ を開く
 2. アドレスバー右端のインストールアイコン（または「設定」→「アプリとしてインストール」）
 3. 以後はスタートメニューやタスクバーの「会議レコーダー」から起動。専用ウィンドウで開き、**オフラインでも録画・編集できます**
 
@@ -183,7 +183,7 @@ Google にこのツールを登録して「OAuth クライアント ID」を作�
 4. **外部の場合のみ**：「対象」→「テストユーザー」に自分の Gmail を追加
 5. 「クライアント」→「クライアントを作成」
    - 種類：**ウェブ アプリケーション**
-   - 承認済みの JavaScript 生成元：`https://check5004.github.io`（末尾に `/` やパスは付けない）
+   - 承認済みの JavaScript 生成元：`https://rec.tates.app`（末尾に `/` やパスは付けない）
    - 作成 → **クライアント ID**（`….apps.googleusercontent.com`）をコピー
 6. 会議レコーダーの「設定」→「Google ドライブ」→「OAuth クライアント ID」に貼り付け
 
@@ -228,7 +228,7 @@ Windows 実機・マルチディスプレイ・本物の Google ドライブで�
 
 ## 開発メモ
 
-- ソースは `src/`。`npm install` → `npm run build` で `app.js` / `app.css` を作ります（GitHub Pages はビルド済みのファイルをそのまま配信）
+- ソースは `src/`。`npm install` → `npm run build` で `app.js` / `app.css` を作ります（Cloudflare Pages の `meet-recorder` が main のビルド済みファイルをそのまま https://rec.tates.app/ に配信。main に入ると自動で反映）
 - 1 ファイル版：`node build.mjs --single meet-recorder.html`
 - **バージョン管理**：番号は `package.json` の `version`（メジャー.マイナー.パッチ）がもと。変更を配るときは毎回上げる
   1. 作業中の変更点を `CHANGELOG.md` の `## 未リリース` の下に `- 〜` で書く
