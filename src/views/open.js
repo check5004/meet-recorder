@@ -5,7 +5,7 @@
 import { h, icon, modal, toast, fmtMB, fill } from '../util.js';
 import { KIND_LABEL, fileBlob, outName } from '../library.js';
 import { store } from '../storage.js';
-import { isWindows, explorerReady, explorerSetup, saveExplorerSetup, guessPath, normalizePath, regText, downloadReg, launchExplorer } from '../explorer.js';
+import { REG_NAME, isWindows, explorerReady, explorerSetup, saveExplorerSetup, guessPath, normalizePath, regText, downloadReg, launchExplorer } from '../explorer.js';
 
 const ORDER = { main: 0, sys: 1, mic: 2 };
 /** この録画のファイルが入っているフォルダを開けるか */
@@ -120,7 +120,7 @@ export function explorerSetupDialog() {
       h('p', { class: 'hint' }, '違う場所に作ったとき（または開いたフォルダが違ったとき）は、エクスプローラーでそのフォルダを開いて上のアドレス欄をクリックし、出てきた文字（C:\\Users\\… など）を貼り付けてください。'),
       h('ol', { class: 'steps' },
         h('li', null, '下の「設定ファイルをダウンロード」を押す'),
-        h('li', null, 'ダウンロードした「meet-recorder-open-folder.reg」を開き、「はい」→「OK」'),
+        h('li', null, `ダウンロードした「${REG_NAME}」を開き、「はい」→「OK」`),
         h('li', null, '「開いてみる」を押す。ブラウザに「開きますか？」と出たら、「常に許可」にチェックを入れて「開く」')),
       h('p', { class: 'hint' }, '設定は自分の Windows アカウントの中だけ（管理者権限は不要）。開くフォルダはこの設定ファイルに書いた 1 か所だけです。')),
     actions: [

@@ -8,7 +8,7 @@ import { downloadBlob } from './storage.js';
 
 export const PROTO = 'meetrec-folder';
 const KEY = 'meetRecorder.explorer';
-const REG_NAME = 'meet-recorder-open-folder.reg';
+export const REG_NAME = 'recorder-open-folder.reg';
 
 export const isWindows = () => /Win/i.test(navigator.userAgentData?.platform || navigator.platform || '');
 
