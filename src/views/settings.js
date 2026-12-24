@@ -4,7 +4,7 @@ import { exportLogs } from '../debuglog.js';
 import { APP_VERSION, APP_DATE, CHANGELOG, GUIDE_URL } from '../version.js';
 import { cfg, saveCfg, PRESETS, applyPreset } from '../settings.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
-import { driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
+import { driveSupported, driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
 import { pwa } from '../pwa.js';
 import { pickMime } from '../recorder.js';
 import { isWindows, explorerReady, explorerSetup, explorerEvents } from '../explorer.js';
@@ -51,17 +51,22 @@ export function mountSettings(root) {
         field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（会議名や会議コードなど）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
         field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
       ]),
-      section('Google ドライブ', [
+      // 使えるようになる（クライアント ID が入る）まで、保存の設定は出さない
+      driveSupported ? section('Google ドライブ', [
         h('div', { class: 'kv' }, h('span', null, '状態'),
           h('span', { class: 'chip ' + (driveConnected() ? 'ok' : '') }, !driveConfigured() ? '未設定' : driveConnected() ? '接続中' : '未接続（保存するときに接続します）'),
           driveConfigured() ? (driveConnected() ? h('button', { class: 'btn sm', onClick: disconnect }, '切断') : h('button', { class: 'btn sm', onClick: () => getToken().then(() => toast('接続しました', 'ok')).catch((e) => toast(e.message, 'error')) }, '接続テスト')) : null),
         field('OAuth クライアント ID', text(cfg.gClientId, (v) => { setC({ gClientId: v.trim() }); G.token = null; preloadGIS(); render(); }, 'xxxxxxxx.apps.googleusercontent.com', 'wide')),
-        field('保存先フォルダ名', h('span', null, 'マイドライブ ／ ', text(cfg.gRoot, (v) => setC({ gRoot: v || '会議レコーダー' })))),
-        check('会議ごとにフォルダを分ける', cfg.gPerMeeting, (v) => setC({ gPerMeeting: v })),
-        check('ドライブに保存できたら PC 側のファイルを削除する', cfg.gDeleteLocal, (v) => setC({ gDeleteLocal: v })),
-        h('p', { class: 'hint' }, 'このアプリが作ったファイル以外、ドライブの中身は見えません（drive.file 権限）。クライアント ID の作り方は ',
-          h('a', { href: GUIDE_URL + '#drive', target: '_blank', rel: 'opener' }, '使い方'), ' を見てください。'),
-      ]),
+        driveConfigured() ? [
+          field('保存先フォルダ名', h('span', null, 'マイドライブ ／ ', text(cfg.gRoot, (v) => setC({ gRoot: v || '会議レコーダー' })))),
+          check('会議ごとにフォルダを分ける', cfg.gPerMeeting, (v) => setC({ gPerMeeting: v })),
+          check('ドライブに保存できたら PC 側のファイルを削除する', cfg.gDeleteLocal, (v) => setC({ gDeleteLocal: v })),
+        ] : null,
+        h('p', { class: 'hint' }, driveConfigured()
+          ? 'このアプリが作ったファイル以外、ドライブの中身は見えません（drive.file 権限）。'
+          : 'クライアント ID を入れると、録画完了の画面・ライブラリ・書き出しに、ドライブに保存するボタンが出ます。',
+          'クライアント ID の作り方は ', h('a', { href: GUIDE_URL + '#drive', target: '_blank', rel: 'opener' }, '使い方'), ' を見てください。'),
+      ]) : null,
       section('アプリ', [
         h('div', { class: 'kv' }, h('span', null, 'バージョン'), h('span', { class: 'v' }, h('b', null, APP_VERSION), APP_DATE ? `（${APP_DATE} 公開）` : '', pwa.installed ? '・インストール版' : '')),
         pwa.updateReady ? h('div', { class: 'kv' }, h('span', null, '新しいバージョン'), h('span', { class: 'v' }, h('span', { class: 'chip ok' }, pwa.nextVersion ? pwa.nextVersion + ' があります' : 'あります'))) : null,

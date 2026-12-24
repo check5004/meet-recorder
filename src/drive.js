@@ -13,11 +13,14 @@ const CHUNK = 8 * 1024 * 1024;
 export const G = { token: null, exp: 0, loading: null };
 export const driveEvents = new EventTarget();
 const changed = () => driveEvents.dispatchEvent(new Event('change'));
-export const driveConfigured = () => !!cfg.gClientId;
+/** 1 ファイル版（file:）では Google のログインが通らないので、ドライブ保存は使えない */
+export const driveSupported = location.protocol !== 'file:';
+/** ドライブ保存を使えるか（初期設定が済んでいるか）。使えない間は、保存ボタンなどを画面に出さない */
+export const driveConfigured = () => driveSupported && !!cfg.gClientId;
 export const driveConnected = () => !!G.token && now() < G.exp;
 
 export function preloadGIS() {
-  if (!cfg.gClientId || G.loading || !navigator.onLine) return G.loading;
+  if (!driveConfigured() || G.loading || !navigator.onLine) return G.loading;
   G.loading = new Promise((res, rej) => {
     const sc = document.createElement('script');
     sc.src = 'https://accounts.google.com/gsi/client'; sc.async = true;

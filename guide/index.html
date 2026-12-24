@@ -137,7 +137,7 @@
     <li><svg viewBox="0 0 300 200" class="art k"><rect x="22" y="62" width="256" height="40" rx="8" fill="#2c3a58"/><rect x="22" y="110" width="256" height="40" rx="8" fill="#2c3a58"/><g color="#2dd4bf"><use href="#wave" x="28" y="66" width="80" height="32"/><use href="#wave" x="186" y="66" width="80" height="32"/></g><g color="#a78bfa"><use href="#wave" x="60" y="114" width="48" height="32"/><use href="#wave" x="200" y="114" width="60" height="32"/></g><rect x="116" y="54" width="62" height="104" rx="6" fill="#e5383b" fill-opacity=".45" stroke="#ff6b6b" stroke-width="3" stroke-dasharray="8 6"/><svg x="112" y="14" width="70" height="70"><use href="#scissors"/></svg></svg>
       <h3>整える</h3><p>誰も話していない時間を自動で見つけて、まとめてカット。</p></li>
     <li><svg viewBox="0 0 300 200" class="art y"><use href="#paper" x="84" y="16" width="62" height="77"/><use href="#paper" x="150" y="28" width="62" height="77"/><path d="M106 42v26l22-13z" fill="#e5383b"/><g color="#14a89a"><use href="#wave" x="158" y="54" width="46" height="24"/></g><use href="#folder" x="58" y="50" width="184" height="138"/><svg x="206" y="134" width="50" height="50"><use href="#ok"/></svg></svg>
-      <h3>保存する</h3><p>PC のフォルダへ。残したいものだけ Google ドライブにも。</p></li>
+      <h3>保存する</h3><p>PC のフォルダへ。準備をしておけば、残したいものだけ Google ドライブにも。</p></li>
     <li><svg viewBox="0 0 300 200" class="art b"><use href="#bot" x="22" y="40" width="136" height="128"/><use href="#minutes" x="176" y="32" width="104" height="128"/><g color="#e5383b"><use href="#spark" x="150" y="20" width="32" height="32"/><use href="#spark" x="262" y="150" width="24" height="24"/></g></svg>
       <h3>AI に渡す</h3><p>ファイルを AI に読み込ませて、議事録を書いてもらいます。</p></li>
   </ol>
@@ -280,13 +280,13 @@
 
 <section class="band" id="finish">
   <div class="duo wide">
-    <figure><a href="img/finish.webp"><img src="img/finish.webp" width="2560" height="1600" alt="録画が終わりましたの画面。編集する、Google ドライブに保存、PC に置いておくの 3 つから選ぶ" loading="lazy"></a></figure>
+    <figure><a href="img/finish.webp"><img src="img/finish.webp" width="2560" height="1600" alt="録画が終わりましたの画面。編集する、PC に置いておくから選ぶ" loading="lazy"></a></figure>
     <div>
       <h3 class="sub">止めたら、次にどうするかを選ぶ</h3>
       <ul class="picks">
         <li><strong>編集する</strong>無音を削ってから AI に渡したいとき</li>
-        <li><strong>Google ドライブに保存</strong>そのまま送って残したいとき</li>
         <li><strong>PC に置いておく</strong>あとでライブラリから操作したいとき</li>
+        <li><strong>Google ドライブに保存</strong>そのまま送って残したいとき。<a href="#drive">ドライブの準備</a>をすると出ます</li>
         <li><strong>不要なので削除</strong>試し録りや失敗したとき</li>
       </ul>
     </div>
@@ -349,10 +349,10 @@
   </ul>
 
   <div class="duo wide">
-    <figure><a href="img/library.webp"><img src="img/library.webp" width="2560" height="1600" alt="ライブラリ。録画がサムネイル付きで並び、開く、編集、ドライブへのボタンがある" loading="lazy"></a></figure>
+    <figure><a href="img/library.webp"><img src="img/library.webp" width="2560" height="1600" alt="ライブラリ。録画がサムネイル付きで並び、開く、編集のボタンがある" loading="lazy"></a></figure>
     <div>
       <h3 class="sub">録った会議は、ライブラリに並ぶ</h3>
-      <p>「開く」でその場で再生、「編集」で編集画面へ、「ドライブへ」で Google ドライブに送れます。会議名はクリックして書き換えられ、PC のファイル名も一緒に変わります。</p>
+      <p>「開く」でその場で再生、「編集」で編集画面へ。会議名はクリックして書き換えられ、PC のファイル名も一緒に変わります。</p>
       <p>メニューの「ライブラリ」に付く赤い数字は、まだ見ていない録画の数です。ライブラリを開くと消えます。</p>
       <p>右上のフォルダ名を押すと、保存先がエクスプローラーで開きます。最初の 1 回だけ、画面の案内に沿って設定ファイルを開いてください。</p>
     </div>
@@ -369,14 +369,14 @@
 
   <details id="drive">
     <summary>Google ドライブに保存するための準備（最初の 1 回・10 分ほど）</summary>
-    <p>自分の Google アカウントに、このアプリを登録します。無料です。アプリが触れるのは、このアプリが作ったファイルだけです。</p>
+    <p>自分の Google アカウントに、このアプリを登録します。無料です。アプリが触れるのは、このアプリが作ったファイルだけです。準備が済むまで、ドライブに保存するボタンは画面に出ません。</p>
     <ol>
       <li><a href="https://console.cloud.google.com/">Google Cloud</a> で「新しいプロジェクト」を作る</li>
       <li>「API とサービス」の「ライブラリ」で <b>Google Drive API</b> を有効にする</li>
       <li>「Google Auth Platform」を開始し、アプリ名とメールを入れる。対象は、会社の Google Workspace なら「内部」、個人の Gmail なら「外部」</li>
       <li>「外部」にしたときだけ、「テストユーザー」に自分の Gmail を足す</li>
       <li>「クライアントを作成」で種類を「ウェブ アプリケーション」、承認済みの JavaScript 生成元を <code>https://rec.tates.app</code> にする</li>
-      <li>できた<b>クライアント ID</b> を、会議レコーダーの「設定」の「Google ドライブ」に貼る</li>
+      <li>できた<b>クライアント ID</b> を、会議レコーダーの「設定」の「Google ドライブ」に貼る。録画完了の画面とライブラリに、保存ボタンが出ます</li>
     </ol>
     <p>途中で「Google はこのアプリを確認していません」と出ます。自分で登録したものなので「続行」で進めます。</p>
   </details>
