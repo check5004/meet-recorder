@@ -8,9 +8,10 @@ export const PRESETS = {
 };
 
 export const DEFAULTS = {
+  rev: 1, // 設定の版。migrate() を増やしたら 1 つ上げる
   // 録画
   preset: 'light', resH: 720, fps: 5, vkbps: 300, akbps: 64, format: 'auto', splitMin: 59,
-  separate: true, useSys: true, useMic: true, micId: '', sysGain: 1, micGain: 1, prefix: '会議', autoName: 'source',
+  separate: false, useSys: true, useMic: true, micId: '', sysGain: 1, micGain: 1, prefix: '会議', autoName: 'source',
   idleCut: false, idleSec: 60, idleMode: 'both',
   sysWarnSec: 90, micWarnSec: 300, notify: false, beep: false,
   // ドライブ
@@ -21,9 +22,19 @@ export const DEFAULTS = {
 };
 
 const KEY = 'meetRecorder.settings.v1';
+/**
+ * 初期値の変更を、すでに使っている PC にも一度だけ反映する。
+ * 設定は全部の項目をまとめて保存しているので、DEFAULTS を変えるだけでは、前の初期値が残っている PC では変わらない。
+ * 保存した版が古いときだけ書き換える（そのあと自分で変えた値は、そのまま残る）
+ */
+function migrate(s) {
+  if (!(s.rev >= 1)) delete s.separate; // 「別ファイルでも残す」の初期値をオンからオフに（2.13.0）
+  s.rev = DEFAULTS.rev;
+  return s;
+}
 function load() {
   try {
-    const s = JSON.parse(localStorage.getItem(KEY)) || {};
+    const s = migrate(JSON.parse(localStorage.getItem(KEY)) || {});
     const c = { ...DEFAULTS, ...s };
     c.autoCut = { ...DEFAULTS.autoCut, ...(s.autoCut || {}) };
     c.exportOpts = { ...DEFAULTS.exportOpts, ...(s.exportOpts || {}) };

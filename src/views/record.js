@@ -122,7 +122,8 @@ function renderSetup(refs, rerender, nb) {
       micSel),
     (v) => { cfg.useMic = v; saveCfg(); if (v && !S.micTrack) connectMic(); rerender(); }, 'micGain');
   const sep = h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: cfg.separate, onChange: (e) => { cfg.separate = e.target.checked; saveCfg(); rerender(); } }),
-    h('span', null, '相手の声・自分の声を', h('b', null, '別ファイルでも'), '残す（編集で音量を個別に調整できます）'));
+    h('span', null, '相手の声・自分の声を', h('b', null, '別ファイルでも'), '残す',
+      h('small', { class: 'hint' }, `${audioOnly ? '録音' : '動画'}には両方の声が入ります。編集で音量を別々に変えたいときは ON に`)));
   const card2 = card('2', '音声', [sysRow, micRow, sep], '会議側でミュートしていても、自分の声は録音されます。');
 
   // --- 3. 保存 ---

@@ -300,7 +300,7 @@ export function mountEditor(root, base) {
             h('input', { type: 'range', min: 0, max: 3, step: 0.05, value: P.edits.gains[r.id] ?? 1,
               onInput: (e) => { setMix(P, (ed) => { ed.gains[r.id] = Number(e.target.value); }); gv.textContent = Math.round(P.edits.gains[r.id] * 100) + '%'; } }));
         }),
-        rows.length < 2 ? h('p', { class: 'hint' }, '相手の声と自分の声を別々に調整するには、録画時に「別ファイルでも残す」を ON にしておきます。') : null);
+        rows.length < 2 ? h('p', { class: 'hint' }, '相手の声と自分の声を別々に調整できるのは、録画画面の「音声」で「別ファイルでも残す」を ON にして録ったものだけです。') : null);
     }
 
     // ---------- 書き出し ----------
@@ -314,6 +314,7 @@ export function mountEditor(root, base) {
       const body = h('div', { class: 'form export' });
       const draw = () => {
         const v = eo.kind === 'video' && P.hasVideo;
+        const audio = P.rows.filter((r) => r.audio), used = audio.filter((r) => !P.edits.muted[r.id]);
         const est = estimateBytes(P, { ...eo, vkbps: eo.vkbps || 600 }, total);
         const sel = (key, opts) => { const s = h('select', { class: 'input', onChange: (e) => { eo[key] = Number(e.target.value); saveCfg(); draw(); } }, opts.map(([val, label]) => h('option', { value: val }, label))); s.value = String(eo[key]); return s; };
         const num = (key, min, max, step) => h('input', { type: 'number', class: 'input num', min, max, step, value: eo[key] || '', placeholder: '600', onChange: (e) => { eo[key] = Number(e.target.value) || 0; saveCfg(); draw(); } });
@@ -327,7 +328,8 @@ export function mountEditor(root, base) {
               h('span', null, 'フレームレート'), sel('fps', [[0, '元のまま'], [10, '10 fps'], [5, '5 fps'], [2, '2 fps'], [1, '1 fps']]),
               h('span', null, '映像の画質'), h('span', null, num('vkbps', 50, 20000, 50), ' kbps（空欄で 600）')] : null,
             h('span', null, '音声の画質'), sel('akbps', [[48, '48 kbps（小）'], [64, '64 kbps'], [96, '96 kbps'], [128, '128 kbps']]),
-            h('span', null, '入れる音'), h('span', null, P.rows.filter((r) => r.audio && !P.edits.muted[r.id]).map((r) => r.label).join('・') || 'なし（「音声」タブで設定）')),
+            // 音が 1 本だけの録画では分かりきっているので、消しているときだけ出す
+            audio.length > 1 || !used.length ? [h('span', null, '入れる音'), h('span', null, used.map((r) => r.label).join('・') || 'なし（「音声」タブで設定）')] : null),
           P.rows.some((r) => r.id === 'sys' || r.id === 'mic') ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: eo.separate, onChange: (e) => { eo.separate = e.target.checked; saveCfg(); } }), h('span', null, '相手の声・自分の声を別ファイルでも書き出す')) : null,
           h('div', { class: 'export-sum' },
             h('div', null, h('b', null, fmtDur(total)), h('span', null, '長さ')),
