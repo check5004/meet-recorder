@@ -39,6 +39,7 @@ button { font: inherit; color: inherit; }
 .nav .badge { position: absolute; top: 6px; right: 14px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--rec); color: #fff; font: 700 10px/16px var(--font); font-style: normal; text-align: center; }
 .nav .badge:empty { display: none; }
 .nav.active .badge { box-shadow: 0 0 0 2px var(--accent); }
+.nav .badge.up { background: #fff; color: var(--accent2); }
 #view { overflow: auto; min-width: 0; }
 #view.view-edit { overflow: hidden; }
 #recPill { position: fixed; top: 12px; right: 16px; z-index: 50; display: flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px; background: var(--rec); color: #fff; font-weight: 700; text-decoration: none; box-shadow: 0 6px 20px rgba(0,0,0,.4); font-variant-numeric: tabular-nums; }

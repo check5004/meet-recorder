@@ -1,7 +1,7 @@
 // 編集画面：プレビュー・タイムライン・自動カット・分割・音声・書き出し
 import { h, icon, toast, modal, fmtDur, fmtMB, clamp, $, fill } from '../util.js';
 import { cfg, saveCfg } from '../settings.js';
-import { LIB, sortedEntries, ensureThumb, totalSize, renameEntry, addEntryFromFiles, scanFolder } from '../library.js';
+import { LIB, sortedEntries, markSeen, ensureThumb, totalSize, renameEntry, addEntryFromFiles, scanFolder } from '../library.js';
 import { store, canPickFolder, chooseDir, downloadBlob } from '../storage.js';
 import {
   openProject, closeProject, onProject, commit, setMix, undo, redo, addCut, removeCut, keptSegments, outDuration, cutTotal,
@@ -18,6 +18,7 @@ import { openFiles, openFolder, hasFolder } from './open.js';
 export function mountEditor(root, base) {
   if (!base || !LIB.has(base)) return mountPicker(root, base);
   const entry = LIB.get(base);
+  markSeen(entry);
   let offFs = null, P = null, player = null, tl = null, abort = new AbortController(), alive = true, offKeys = null, offP = null;
   const loading = h('div', { class: 'center-load' }, h('div', { class: 'spinner' }), h('p', null, '読み込み中…'));
   root.append(loading);

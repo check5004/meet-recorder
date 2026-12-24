@@ -3,7 +3,7 @@
 // ・ファイル … アプリ内のプレーヤーで再生（新しいタブでも開ける）
 // ・フォルダ … エクスプローラーで開く（最初の 1 回だけ設定が要る。../explorer.js）
 import { h, icon, modal, toast, fmtMB, fill } from '../util.js';
-import { KIND_LABEL, fileBlob, outName } from '../library.js';
+import { KIND_LABEL, fileBlob, outName, markSeen } from '../library.js';
 import { store } from '../storage.js';
 import { REG_NAME, isWindows, explorerReady, explorerSetup, saveExplorerSetup, guessPath, normalizePath, regText, downloadReg, launchExplorer } from '../explorer.js';
 
@@ -26,6 +26,7 @@ function itemsOf(e) {
 
 /** 録画のファイルを開く（start: 最初に再生するファイル。省略時は動画の 1 つ目） */
 export function openFiles(e, start) {
+  markSeen(e);
   const items = itemsOf(e);
   const i = Math.max(0, items.findIndex((x) => x.f === (start || items.find((y) => y.f.kind === 'main')?.f)));
   openPlayer({ title: e.title, items, index: i, folder: hasFolder(e) });

@@ -1,7 +1,7 @@
 // Google ドライブ保存（drive.file 権限・再開可能アップロード）
 import { cfg } from './settings.js';
 import { log, now, sleep, safeName } from './util.js';
-import { fileBlob, saveState, libChanged, outName } from './library.js';
+import { fileBlob, saveState, libChanged, outName, markSeen } from './library.js';
 import { baseFor, stripEdit } from './naming.js';
 import { store } from './storage.js';
 
@@ -140,7 +140,7 @@ export async function uploadEntry(e, kinds) {
   if (e.state === 'uploading') return;
   const todo = e.files.filter((f) => kinds.has(f.kind) && !e.drive.files[f.name]);
   if (!todo.length) { e.progress = { text: '選んだものはすべてドライブに保存済みです' }; libChanged(e); return; }
-  e.isNew = false; e.state = 'uploading'; uploadsRunning++;
+  markSeen(e); e.state = 'uploading'; uploadsRunning++;
   const total = todo.reduce((a, f) => a + f.size, 0); let doneBytes = 0;
   // フォルダ名は「日時_会議名」（編集版も元の録画と同じフォルダに入る）。ファイル名は「日時_会議名（編集）_p01.mp4」
   const folderName = baseFor(e.when, stripEdit(e.title));

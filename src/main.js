@@ -89,10 +89,13 @@ function setFavicon(k) {
   if (!l) { l = h('link', { rel: 'icon' }); document.head.append(l); }
   l.href = ICO[k];
 }
+/** 「ライブラリ」のバッジ：数字＝まだ見ていない録画の数、↑＝ドライブへ送信中 */
 function updateBadge() {
   const b = $('#libBadge'); if (!b) return;
-  const n = [...LIB.values()].filter((e) => e.isNew || e.state === 'uploading').length;
-  b.textContent = n ? String(n) : ''; b.hidden = !n;
+  const all = [...LIB.values()], n = all.filter((e) => e.isNew).length, up = !n && all.some((e) => e.state === 'uploading');
+  b.textContent = n ? String(n) : up ? '↑' : ''; b.hidden = !n && !up;
+  b.classList.toggle('up', up);
+  b.parentElement.title = n ? `まだ見ていない録画が ${n} 件あります` : up ? 'ドライブへ送っています' : '';
 }
 
 async function init() {

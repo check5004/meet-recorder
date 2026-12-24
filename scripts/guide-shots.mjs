@@ -243,7 +243,7 @@ await page.evaluate(() => {
   const { LIB } = window.__mr;
   // 見本の録画は軽いので、長さと大きさを「議事録向け」で録ったときの値にする
   for (const e of LIB.values()) {
-    const sec = e.isNew ? 1467 : /レビュー/.test(e.title) ? 2894 : /打ち合わせ/.test(e.title) ? 3412 : 4320;
+    const sec = /^2026-12-23/.test(e.base) ? 1467 : /レビュー/.test(e.title) ? 2894 : /打ち合わせ/.test(e.title) ? 3412 : 4320;
     e.durSec = sec;
     for (const f of e.files) f.size = sec * (e.files.length > 3 ? 0.5 : 1) * (f.kind === 'main' ? 45500 : 8000);
     if (/レビュー/.test(e.title)) for (const f of e.files) e.drive.files[f.name] = { id: 'x' };

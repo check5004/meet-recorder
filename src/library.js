@@ -19,6 +19,7 @@ const titleFromBase = (b) => parseBase(b).title;
 export const fileStem = (e) => baseFor(e.when, e.title);
 export const outName = (e, f) => fileStem(e) + f.name.slice(e.base.length);
 
+// isNew：まだ見ていない録画（左メニューの件数になる）。見たら markSeen で外す
 function newEntry(base, extra) {
   return {
     base, title: titleFromBase(base), when: dateFromBase(base) || new Date(), recMs: 0, durSec: 0, files: [],
@@ -37,7 +38,12 @@ export function saveState(e) {
   idb.set('meta:' + e.base, { title: e.title, recMs: e.recMs, durSec: e.durSec });
 }
 export function sortedEntries() {
-  return [...LIB.values()].sort((a, b) => (b.isNew - a.isNew) || (b.when - a.when));
+  return [...LIB.values()].sort((a, b) => b.when - a.when);
+}
+/** 録画を見た（ライブラリに並んだ・開いた・編集した・ドライブに送った）。左メニューの件数から外す */
+export function markSeen(e) {
+  if (!e.isNew) return;
+  e.isNew = false; libChanged(e);
 }
 
 /** 録画が終わったときに一覧へ追加 */
@@ -47,7 +53,6 @@ export async function addFinished(rec) {
   await loadState(e);
   e.title = rec.title || e.title; e.recMs = rec.recMs; e.durSec = rec.recMs / 1000;
   saveState(e);
-  for (const o of LIB.values()) o.isNew = false;
   LIB.set(e.base, e);
   rememberTitle(e.title);
   // 録画中に会議名を変えていたら、PC のファイル名も今の名前に付け替える

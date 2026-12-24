@@ -1,6 +1,6 @@
 // ライブラリ：録画の一覧・ドライブ保存・削除・編集へ
 import { h, icon, toast, fmtDate, fmtDur, fmtMB, fill } from '../util.js';
-import { unsavedEntries, LIB, libEvents, sortedEntries, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, filesOfKind } from '../library.js';
+import { unsavedEntries, LIB, libEvents, sortedEntries, markSeen, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, filesOfKind } from '../library.js';
 import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, entryDriveStatus, getToken, disconnect } from '../drive.js';
 import { openDriveDialog, confirmDelete, saveToFolderUI } from './dialogs.js';
@@ -10,6 +10,7 @@ let query = '';
 
 export function mountLibrary(root) {
   const cards = new Map();
+  const fresh = new Set(); // 今回初めて並んだ録画。「新しい録画」の印を、カードを押すかライブラリを離れるまで付ける
   const list = h('div', { class: 'lib-list' });
   const empty = h('div', { class: 'empty' });
   const driveChip = h('span', { class: 'chip' });
@@ -46,7 +47,9 @@ export function mountLibrary(root) {
     const q = query.trim().toLowerCase();
     const items = sortedEntries().filter((e) => !q || e.title.toLowerCase().includes(q));
     for (const [base, c] of cards) if (!LIB.has(base)) cards.delete(base);
-    fill(list, ...items.map((e) => { let c = cards.get(e.base); if (!c) { c = buildCard(e); cards.set(e.base, c); } c.update(); return c.el; }));
+    for (const e of items) if (e.isNew) fresh.add(e);
+    fill(list, ...items.map((e) => { let c = cards.get(e.base); if (!c) { c = buildCard(e, fresh); cards.set(e.base, c); } c.update(); return c.el; }));
+    for (const e of items) markSeen(e); // 一覧に並んだら既読（検索で隠れているものは未読のまま）
     updBanner();
     empty.replaceChildren();
     if (!items.length) {
@@ -64,7 +67,7 @@ export function mountLibrary(root) {
   return () => { libEvents.removeEventListener('change', onLib); driveEvents.removeEventListener('change', updDrive); offStore(); };
 }
 
-function buildCard(e) {
+function buildCard(e, fresh) {
   const thumb = h('button', { class: 'thumb', title: '再生する', onClick: () => openFiles(e) });
   const playMark = h('span', { class: 'thumb-play' }, icon('play', 18));
   const title = h('div', { class: 'title', contentEditable: 'plaintext-only', spellcheck: false, title: 'クリックして名前を変える' });
@@ -88,9 +91,10 @@ function buildCard(e) {
     thumb,
     h('div', { class: 'body' }, title, meta, chips, prog),
     h('div', { class: 'actions' }, btnSave, btnOpen, btnEdit, btnDrive, h('div', { class: 'more' }, btnMore, menu)));
+  el.addEventListener('click', () => { if (fresh.delete(e)) update(); });
   let thumbReq = false;
   const update = () => {
-    el.classList.toggle('new', !!e.isNew);
+    el.classList.toggle('new', fresh.has(e));
     if (document.activeElement !== title) title.textContent = e.title;
     if (e.thumbUrl) { if (!thumb.style.backgroundImage) { thumb.style.backgroundImage = `url("${e.thumbUrl}")`; fill(thumb, playMark); } }
     else if (!thumbReq) { thumbReq = true; const audio = filesOfKind(e, 'main')[0]?.mime.startsWith('audio'); fill(thumb, icon(audio ? 'wave' : 'film', 28), playMark); if (!audio) ensureThumb(e); }
@@ -98,7 +102,7 @@ function buildCard(e) {
     meta.textContent = `${fmtDate(e.when)} ・ ${e.durSec ? fmtDur(e.durSec) : '—'} ・ ${fmtMB(totalSize(e))} ・ ${e.files.length} ファイル`;
     const ds = entryDriveStatus(e);
     fill(chips, 
-      e.isNew ? h('span', { class: 'chip accent' }, '新しい録画') : null,
+      fresh.has(e) ? h('span', { class: 'chip accent' }, '新しい録画') : null,
       e.edited ? h('span', { class: 'chip violet' }, '編集版') : null,
       e.state === 'uploading' ? h('span', { class: 'chip busy' }, 'アップロード中') :
         e.state === 'error' ? h('span', { class: 'chip ng' }, 'ドライブ保存エラー') :
