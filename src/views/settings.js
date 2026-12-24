@@ -47,7 +47,7 @@ export function mountSettings(root) {
             explorerReady(store.dir.name) ? h('code', { class: 'path' }, explorerSetup().path) : null),
           h('button', { class: 'btn sm', onClick: () => explorerSetupDialog() }, explorerReady(store.dir.name) ? 'やり直す' : '設定する'),
           explorerReady(store.dir.name) ? h('button', { class: 'btn sm', onClick: () => openFolder() }, icon('folder', 14), '開く') : null) : null,
-        h('p', { class: 'hint' }, 'ファイル名は「日時_会議名_p01.mp4」（例：2026-12-17_0903_週次定例_p01.mp4）。日時が先頭なので、名前順に並べると時系列になります。'),
+        h('p', { class: 'hint' }, '録画ごとに「日時_会議名」のフォルダ（例：2026-12-17_0903_週次定例）を作り、動画・相手の声・自分の声・編集版をまとめて入れます。ファイル名は「日時_会議名_p01.mp4」です。日時が先頭なので、名前順に並べると時系列になります。'),
         field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（会議名や会議コードなど）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
         field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
       ]),

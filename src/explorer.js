@@ -36,7 +36,10 @@ export function normalizePath(raw, dirName) {
   if (/\.(mp4|m4a|webm|txt)$/i.test(p)) p = p.replace(/\\[^\\]+$/, '');
   if (p.length > 3) p = p.replace(/\\+$/, '');
   if (!/^([a-z]:\\|\\\\|%[a-z0-9_]+%)/i.test(p)) return { error: '「C:\\Users\\…」のような場所を入れてください（エクスプローラーのアドレス欄をクリックするとコピーできます）' };
-  const last = p.split('\\').pop();
+  // 録画のフォルダの中からコピーしたときは、1 つ上（保存先フォルダ）を開くようにする
+  const parts = p.split('\\');
+  if (dirName && parts.at(-1) !== dirName && parts.at(-2) === dirName) { parts.pop(); p = parts.join('\\'); }
+  const last = parts.at(-1);
   const warn = dirName && last !== dirName ? `アプリで選んでいるフォルダ名は「${dirName}」ですが、入力した場所の最後は「${last}」です。合っているか確認してください。` : null;
   return { path: p, warn };
 }

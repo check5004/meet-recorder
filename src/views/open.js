@@ -3,8 +3,8 @@
 // ・ファイル … アプリ内のプレーヤーで再生（新しいタブでも開ける）
 // ・フォルダ … エクスプローラーで開く（最初の 1 回だけ設定が要る。../explorer.js）
 import { h, icon, modal, toast, fmtMB, fill } from '../util.js';
-import { KIND_LABEL, fileBlob, outName, markSeen } from '../library.js';
-import { store } from '../storage.js';
+import { KIND_LABEL, fileBlob, outName, markSeen, dirOf } from '../library.js';
+import { store, placeName } from '../storage.js';
 import { REG_NAME, isWindows, explorerReady, explorerSetup, saveExplorerSetup, guessPath, normalizePath, regText, downloadReg, launchExplorer } from '../explorer.js';
 
 const ORDER = { main: 0, sys: 1, mic: 2 };
@@ -29,11 +29,11 @@ export function openFiles(e, start) {
   markSeen(e);
   const items = itemsOf(e);
   const i = Math.max(0, items.findIndex((x) => x.f === (start || items.find((y) => y.f.kind === 'main')?.f)));
-  openPlayer({ title: e.title, items, index: i, folder: hasFolder(e) });
+  openPlayer({ title: e.title, items, index: i, folder: hasFolder(e) ? placeName(dirOf(e)) : '' });
 }
 
-/** 汎用プレーヤー（items: { name, label, audio, size, get() }） */
-function openPlayer({ title, items, index = 0, folder = false }) {
+/** 汎用プレーヤー（items: { name, label, audio, size, get() }、folder: ファイルの置き場所。PC に無ければ ''） */
+function openPlayer({ title, items, index = 0, folder = '' }) {
   let cur = null, url = null, seq = 0;
   const stage = h('div', { class: 'player-stage' });
   const nameEl = h('div', { class: 'player-name' });
@@ -72,7 +72,7 @@ function openPlayer({ title, items, index = 0, folder = false }) {
     title,
     wide: true,
     body: h('div', { class: 'player' }, stage, nameEl, list,
-      folder ? h('p', { class: 'hint' }, `PC の「${store.dir?.name || '保存先フォルダ'}」フォルダに入っています。`) : null),
+      folder ? h('p', { class: 'hint' }, `PC の「${folder}」フォルダに入っています。`) : null),
     actions: [
       folder ? { label: 'フォルダを開く', icon: 'folder', onClick: () => { m.close(); openFolder(); } } : null,
       { label: '新しいタブで開く', icon: 'external', onClick: newTab },

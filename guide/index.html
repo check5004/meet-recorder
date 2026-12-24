@@ -170,7 +170,7 @@
     <li><svg viewBox="0 0 400 240" class="art t"><rect x="30" y="40" width="340" height="50" rx="25" fill="#fff"/><text x="56" y="73" font-size="22" font-weight="700" fill="#5b6475">rec.tates.app</text><rect x="304" y="46" width="54" height="38" rx="12" fill="#ffd0cd"/><path d="M331 53v15m-7-6l7 7 7-7M320 76h22" fill="none" stroke="#c01f25" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><svg x="334" y="70" width="46" height="54"><use href="#hand"/></svg><rect x="30" y="164" width="340" height="50" rx="12" fill="#111827"/><g fill="#5b6a88"><rect x="118" y="175" width="28" height="28" rx="6"/><rect x="160" y="175" width="28" height="28" rx="6"/><rect x="254" y="175" width="28" height="28" rx="6"/></g><use href="#logo" x="198" y="162" width="46" height="46"/><path d="M221 102v40m-12-11l12 13 12-13" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>
       <h3>アプリとしてインストール</h3><p>アドレスバー右端のアイコンを押します。タスクバーから起動でき、オフラインでも録画と編集ができます。しなくても使えます。</p></li>
     <li><svg viewBox="0 0 400 240" class="art y"><use href="#folder" x="96" y="38" width="208" height="156"/><text x="200" y="152" font-size="34" font-weight="900" text-anchor="middle" fill="#7a5207">録画</text><svg x="272" y="150" width="60" height="60"><use href="#ok"/></svg></svg>
-      <h3>保存先フォルダを選ぶ</h3><p>録画画面の「フォルダを選ぶ」で、録画を入れるフォルダを決めます。次からは同じ場所に保存されます。</p></li>
+      <h3>保存先フォルダを選ぶ</h3><p>録画画面の「フォルダを選ぶ」で、録画を入れるフォルダを決めます。次からも同じ場所を使い、その中に録画ごとのフォルダが自動でできます。</p></li>
   </ol>
 </section>
 
@@ -221,7 +221,7 @@
       <li><strong>何を録る？</strong>選ぶと、下に実際の映像が出ます。</li>
       <li><strong>声のメーター</strong>緑のバーが動いていれば録れています。マイクは自動でつながります。</li>
       <li><strong>画質</strong>議事録づくりなら「議事録向け」で十分です。</li>
-      <li><strong>分割と保存先</strong>59 分ごとに分けて、選んだフォルダに保存します。</li>
+      <li><strong>分割と保存先</strong>59 分ごとにファイルを分け、選んだフォルダの中に、録画ごとのフォルダを作って保存します。</li>
       <li><strong>録画開始</strong>左に緑の OK が並んだら準備完了。画面を選ぶ前に押しても、選択画面が開いてそのまま始まります。</li>
     </ol>
   </div>
@@ -255,7 +255,7 @@
     <figure class="pins"><a href="img/recording.webp"><img src="img/recording.webp" width="2560" height="1880" alt="録画中の画面。中央に録画時間、下に声のメーターと録っている映像が出る" loading="lazy"></a>
       <b style="left:78.5%;top:10.7%">1</b><b style="left:31%;top:40%">2</b><b style="left:74%;top:40%">3</b><b style="left:18%;top:49.5%">4</b><b style="left:89.5%;top:82%">5</b></figure>
     <ol class="keys">
-      <li><strong>会議名はあとから変えられる</strong>止めたときに、ファイル名も新しい名前になります。</li>
+      <li><strong>会議名はあとから変えられる</strong>止めたときに、フォルダとファイルの名前も変わります。</li>
       <li><strong>一時停止と停止</strong>録りたくない話のあいだは「一時停止」。終わったら「停止して保存」。</li>
       <li><strong>小窓モニター</strong>音量と警告だけの小さな窓を、いつも手前に出しておけます。</li>
       <li><strong>声のメーター</strong>相手と自分、どちらの声が入っているかがひと目で分かります。</li>
@@ -338,23 +338,35 @@
 
 <section class="band" id="files">
   <h2>保存する</h2>
-  <p class="lead">ファイル名は日時から始まるので、名前順に並べるだけで時系列になります。</p>
+  <p class="lead">録画ごとに 1 つのフォルダができ、動画も音声も編集版もその中にまとまります。名前は日時から始まるので、名前順に並べるだけで時系列になります。</p>
+  <div class="tree">
+    <div class="dirs">
+      <p>選んだ保存先フォルダの中</p>
+      <ul>
+        <li><svg viewBox="0 0 200 150" width="52" height="39"><use href="#folder"/></svg><code>2026-12-18_1300_お客様との打ち合わせ</code></li>
+        <li><svg viewBox="0 0 200 150" width="52" height="39"><use href="#folder"/></svg><code>2026-12-21_1500_デザインレビュー</code></li>
+        <li class="on"><svg viewBox="0 0 200 150" width="52" height="39"><use href="#folder"/></svg><code>2026-12-23_1000_週次定例</code></li>
+      </ul>
+    </div>
+    <ul class="kinds">
+      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="44" width="64" height="42" rx="7" fill="#e5383b"/><path d="M43 54l18 11-18 11z" fill="#fff"/></svg><div><code>…_p01.mp4</code><p>画面と、両方の声を混ぜた音。<strong>AI に渡すのはこれ</strong></p></div></li>
+      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#14a89a"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_相手.m4a</code><p>相手の声だけ</p></div></li>
+      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#8b6cf0"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_自分.m4a</code><p>自分の声だけ</p></div></li>
+      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="38" width="64" height="42" rx="7" fill="#4f8cff"/><path d="M43 48l18 11-18 11z" fill="#fff"/><svg x="52" y="74" width="40" height="40"><use href="#scissors"/></svg></svg><div><code>…_編集_p01.mp4</code><p>編集して書き出したもの</p></div></li>
+    </ul>
+  </div>
+  <p class="lead">ファイル名の読み方。フォルダの名前は、このうち日時と会議名の部分です。</p>
   <div class="fname" role="img" aria-label="ファイル名 2026-12-23_1000_週次定例_p01.mp4 の読み方">
     <div class="d"><b>2026-12-23_1000</b><span>録り始めた日時</span></div><div class="n"><b>_週次定例</b><span>会議名</span></div><div class="p"><b>_p01</b><span>何番目のファイルか</span></div><div class="e"><b>.mp4</b><span>動画</span></div>
   </div>
-  <ul class="kinds">
-    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="44" width="64" height="42" rx="7" fill="#e5383b"/><path d="M43 54l18 11-18 11z" fill="#fff"/></svg><div><code>…_p01.mp4</code><p>画面と、両方の声を混ぜた音。<strong>AI に渡すのはこれ</strong></p></div></li>
-    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#14a89a"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_相手.m4a</code><p>相手の声だけ</p></div></li>
-    <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#8b6cf0"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_自分.m4a</code><p>自分の声だけ</p></div></li>
-  </ul>
 
   <div class="duo wide">
     <figure><a href="img/library.webp"><img src="img/library.webp" width="2560" height="1600" alt="ライブラリ。録画がサムネイル付きで並び、開く、編集のボタンがある" loading="lazy"></a></figure>
     <div>
       <h3 class="sub">録った会議は、ライブラリに並ぶ</h3>
-      <p>「開く」でその場で再生、「編集」で編集画面へ。会議名はクリックして書き換えられ、PC のファイル名も一緒に変わります。</p>
+      <p>「開く」でその場で再生、「編集」で編集画面へ。会議名はクリックして書き換えられ、PC のフォルダとファイルの名前も一緒に変わります。</p>
       <p>メニューの「ライブラリ」に付く赤い数字は、まだ見ていない録画の数です。ライブラリを開くと消えます。</p>
-      <p>右上のフォルダ名を押すと、保存先がエクスプローラーで開きます。最初の 1 回だけ、画面の案内に沿って設定ファイルを開いてください。</p>
+      <p>右上のフォルダ名を押すと、保存先フォルダがエクスプローラーで開きます。最初の 1 回だけ、画面の案内に沿って設定ファイルを開いてください。</p>
     </div>
   </div>
 

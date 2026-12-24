@@ -117,10 +117,15 @@ button { min-height: 48px; padding: 8px 24px; border: 0; border-radius: 99px; ba
 kbd { min-width: 46px; height: 46px; padding: 0 12px; display: grid; place-items: center; border-radius: 9px; background: #fff; color: #111827; box-shadow: 0 5px 0 #8f9bb0; font: 900 17px/1 "Zen Kaku Gothic New", sans-serif; }
 
 /* ファイル */
-.fname { display: flex; flex-wrap: wrap; gap: 6px; }
+.fname { display: flex; flex-wrap: wrap; gap: 6px; } .lead + .fname { margin-top: 14px; }
 .fname div { padding: 14px 18px; border-radius: 12px; color: #111827; } .fname b { display: block; font: 700 clamp(18px, 2.6vw, 32px)/1.3 Consolas, "Noto Sans JP", monospace; } .fname span { font-size: 14.5px; }
 .fname .d { background: #cfe0ff; } .fname .n { background: #fde3a2; } .fname .p { background: #ffd0cd; } .fname .e { background: #c9efe9; }
-.kinds { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 20px; }
+/* 保存先フォルダの中（左）と、選んだ録画のフォルダの中身（右） */
+.tree { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 34px; align-items: stretch; }
+.dirs { display: flex; flex-direction: column; justify-content: center; } .dirs p { margin-bottom: 10px; font-weight: 900; }
+.dirs li { position: relative; display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 12px; } .dirs svg { flex: none; } .dirs code { font-size: 17px; line-height: 1.5; }
+.dirs .on { background: #fde3a2; color: #111827; font-weight: 700; } .dirs .on::after { content: ""; position: absolute; left: 100%; top: calc(50% - 13px); border: 13px solid transparent; border-left: 16px solid #fde3a2; border-right: 0; }
+.kinds { display: grid; gap: 14px; padding: clamp(18px, 2.5vw, 28px); border-radius: 20px; background: #fde3a2; color: #111827; }
 .kinds li { display: flex; gap: 16px; align-items: center; } .kinds svg { flex: none; filter: drop-shadow(0 2px 5px #0004); } .kinds code { font-weight: 700; font-size: 16px; } .kinds p { font-size: 15px; line-height: 1.6; }
 details { border-block: 1px solid var(--line); padding-block: 14px; } summary { cursor: pointer; font-weight: 900; font-size: 18px; min-height: 44px; display: list-item; padding-block: 6px; }
 details ol { list-style: decimal; padding-left: 1.6em; margin-block: 12px; display: grid; gap: 8px; } details p { margin-top: 8px; }
@@ -137,7 +142,8 @@ footer.band { padding-block: 26px; font-size: 14px; color: var(--sub); } footer.
   .hero .wrap, .tour, .duo, .duo.wide, .end .wrap { grid-template-columns: minmax(0, 1fr); }
   .flow, .four, .feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .flow li:nth-child(3)::before { display: none; }
-  .three, .cards3, .kinds { grid-template-columns: minmax(0, 1fr); }
+  .three, .cards3, .tree { grid-template-columns: minmax(0, 1fr); }
+  .dirs .on::after { left: 32px; top: 100%; border: 13px solid transparent; border-top: 16px solid #fde3a2; border-bottom: 0; }
   .three li, .cards3 article { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 22px; align-items: start; }
   .three li > .art, .cards3 article > :first-child { grid-row: span 2; } .three h3, .cards3 h4 { margin-top: 2px; }
   .end .wrap > svg { order: 2; } .end .wrap > div { padding-bottom: 0; }

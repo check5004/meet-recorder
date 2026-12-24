@@ -1,6 +1,7 @@
 // ファイル名・表示名の決め方
 //   保存名 = 「日時_会議名」（例 2026-12-17_0903_週次定例_p01.mp4）
 //   ・日時を先頭にして、フォルダやドライブで名前順＝時系列に並ぶようにする
+//   ・PC の保存先でもドライブでも、録画ごとに「日時_会議名」のフォルダに分ける（編集版も元の録画と同じフォルダ）
 //   ・会議名が空なら、録っているタブ／ウィンドウの名前から作る（Meet なら会議名や会議コード）
 import { cfg } from './settings.js';
 import { safeName, stamp } from './util.js';
@@ -44,6 +45,11 @@ export const stripEdit = (t) => String(t || '').replace(/\s*（編集\d*）$/, '
 
 /** 保存名の土台（日時_会議名） */
 export const baseFor = (when, title) => `${stamp(when)}_${safeName(clip(String(title || '')))}`;
+
+/** 録画を入れるフォルダの名前（日時_会議名）。フォルダ名の末尾には「.」「~」や空白を使えないので落とす */
+export const dirName = (base) => base.replace(/[\s.~]+$/, '');
+/** 編集版（…_編集、…（編集））を入れるフォルダの名前。元の録画と同じフォルダに入れる */
+export const editDirName = (base) => dirName(base.replace(/(_編集\d*|（編集\d*）)$/, ''));
 
 /** 名前から日時と会議名を読む（旧形式「会議名_日時」にも対応） */
 export function parseBase(b) {

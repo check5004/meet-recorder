@@ -5,7 +5,7 @@ import {
   R, S, pickDisplay, pickSystemAudio, connectMic, listMics, startRecording, stopRecording, togglePause,
   sourceInfo, surfaceName, setGains, segBytes, outputSize, setRecTitle, setRecordingCrop,
 } from '../recorder.js';
-import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
+import { store, chooseDir, canPickFolder, onStore, placeName } from '../storage.js';
 import { autoTitle, baseFor } from '../naming.js';
 import { titleBox } from './titlebox.js';
 
@@ -139,7 +139,7 @@ function renderSetup(refs, rerender, nb) {
     h('div', { class: 'kv' }, h('span', null, '分割'), h('span', { class: 'v' }, split, ' 分ごとに別ファイル（0 で分割しない）')),
     dirRow,
     h('div', { class: 'est' }, `目安：1 時間で約 ${Math.round(est.main)} MB` + (cfg.separate ? `（別ファイル込み 約 ${Math.round(est.total)} MB）` : '') + '。画面があまり動かなければもっと小さくなります。'),
-  ], 'フォルダを選ぶと、録画中も少しずつ保存されるので安心です。');
+  ], store.dir || store.candidate ? '録画ごとのフォルダ（日時_会議名）に分けて、録画中も少しずつ保存します。' : 'フォルダを選ぶと、録画中も少しずつ保存されるので安心です。');
 
   // --- 準備チェックと録画ボタン ---
   // 録画開始はいつでも押せる。まだ録るものを選んでいなければ、押したときにブラウザの選択画面を出す
@@ -263,7 +263,7 @@ function renderRecording(refs, nb) {
   const namePreview = h('div', { class: 'name-preview' });
   const ext = rec.audioOnly ? 'm4a' : 'mp4';
   const updName = () => {
-    const nb2 = baseFor(rec.startedDate, rec.title);
+    const nb2 = rec.title === rec.title0 ? rec.base : baseFor(rec.startedDate, rec.title);
     fill(namePreview, '保存名：', h('code', null, `${nb2}_p01.${ext}`),
       nb2 !== rec.base ? h('span', { class: 'hint' }, rec.useDir ? '（停止したときにこの名前に付け替えます）' : '（保存するときにこの名前になります）') : null);
   };
@@ -298,7 +298,7 @@ function renderRecording(refs, nb) {
         rec.audioOnly ? h('p', null, '音声のみ') : h('div', { class: 'src-prev sm' }, preview, S.cropOn && S.crop ? cropOverlay() : null),
         rec.audioOnly ? null : sourceSwitcher(rec),
         h('p', { class: 'hint' }, rec.audioOnly ? '' : `${rec.outW}×${rec.outH}・${cfg.fps}fps`),
-        h('p', { class: 'hint' }, `保存先：${rec.useDir ? store.dir?.name + ' フォルダ（少しずつ書き込み中）' : '停止後にダウンロード'}`))),
+        h('p', { class: 'hint' }, `保存先：${rec.useDir ? placeName(rec.sub) + '（少しずつ書き込み中）' : '停止後にダウンロード'}`))),
     h('p', { class: 'hint center' }, 'このアプリを閉じると録画は止まります。最小化や別のタブに切り替えるのは大丈夫です。'));
 }
 
