@@ -83,6 +83,7 @@
   <symbol id="scissors" viewBox="0 0 64 64"><path d="M50 6L25 40M14 6l25 34" stroke="#cfd5df" stroke-width="7" stroke-linecap="round"/><circle cx="19" cy="49" r="9" fill="none" stroke="#e5383b" stroke-width="6"/><circle cx="45" cy="49" r="9" fill="none" stroke="#e5383b" stroke-width="6"/><circle cx="32" cy="31" r="3" fill="#111827"/></symbol>
   <symbol id="warn" viewBox="0 0 64 58"><path d="M32 2l30 54H2z" fill="#f7bd43" stroke="#f7bd43" stroke-width="4" stroke-linejoin="round"/><path d="M32 20v18" stroke="#111827" stroke-width="6" stroke-linecap="round"/><circle cx="32" cy="48" r="3.5" fill="#111827"/></symbol>
   <symbol id="ok" viewBox="0 0 40 40"><circle cx="20" cy="20" r="20" fill="#14a89a"/><path d="M11 21l6 7 12-15" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="movie" viewBox="0 0 122 151"><use href="#paper" width="122" height="151"/><rect x="20" y="38" width="82" height="46" rx="8" fill="#e5383b"/><path d="M52 49l21 12-21 12z" fill="#fff"/><g color="#14a89a"><use href="#wave" x="15" y="89" width="45" height="18"/></g><g color="#8b6cf0"><use href="#wave" x="62" y="89" width="45" height="18"/></g><text x="61" y="137" font-size="25" font-weight="900" text-anchor="middle" fill="#111827">動画</text></symbol>
   <symbol id="spark" viewBox="0 0 40 40"><path d="M20 0c2 12 8 18 20 20-12 2-18 8-20 20-2-12-8-18-20-20C12 18 18 12 20 0z" fill="currentColor"/></symbol>
   <symbol id="bot" viewBox="0 0 160 150">
     <path d="M80 8v20" stroke="#2c3a58" stroke-width="7"/><circle cx="80" cy="9" r="9" fill="#e5383b"/>
@@ -112,7 +113,7 @@
       <p class="cta"><a class="btn" href="../">アプリを開く</a><a class="btn line" href="#start">使い方を見る</a></p>
       <ul class="facts"><li>無料</li><li>exe のダウンロードなし</li><li>録画は PC の中だけ</li></ul>
     </div>
-    <svg class="art" viewBox="0 0 720 600" role="img" aria-label="ノートパソコンで開いた会議を録画し、動画・相手の声・自分の声の 3 つのファイルになる様子">
+    <svg class="art" viewBox="0 0 720 600" role="img" aria-label="ノートパソコンで開いた会議を録画すると、両方の声が入った動画が 1 つでき、それが議事録になる様子">
       <circle cx="350" cy="280" r="272" fill="#bb1c22"/><circle cx="350" cy="280" r="238" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="20"/>
       <path d="M0 500h720v84a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16z" fill="#8d1318"/><path d="M0 500h720v14H0z" fill="#a9181e"/>
       <path d="M70 484h560l-60 32H130z" fill="#6f0d12"/>
@@ -122,9 +123,9 @@
       <g transform="translate(112 34)"><rect width="196" height="58" rx="29" fill="#fff"/><circle cx="32" cy="29" r="12" fill="#e5383b" class="blink"/><text x="54" y="38" font-size="26" font-weight="900" fill="#111827">録画中</text><path d="M148 19v20M160 13v32M172 21v16" stroke="#14a89a" stroke-width="6" stroke-linecap="round"/></g>
       <svg x="404" y="262" width="338" height="338"><use href="#p-me"/></svg>
       <g color="#c4b2ff"><use href="#wave" x="600" y="236" width="112" height="45"/></g>
-      <g transform="translate(8 424) rotate(-7)"><use href="#paper" width="122" height="151"/><rect x="20" y="42" width="82" height="50" rx="8" fill="#e5383b"/><path d="M52 54l22 13-22 13z" fill="#fff"/><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">動画</text></g>
-      <g transform="translate(144 436) rotate(2)"><use href="#paper" width="122" height="151"/><g color="#14a89a"><use href="#wave" x="16" y="42" width="90" height="46"/></g><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">相手</text></g>
-      <g transform="translate(282 430) rotate(6)"><use href="#paper" width="122" height="151"/><g color="#8b6cf0"><use href="#wave" x="16" y="42" width="90" height="46"/></g><text x="61" y="128" font-size="26" font-weight="900" text-anchor="middle" fill="#111827">自分</text></g>
+      <g transform="translate(14 426) rotate(-7)"><use href="#movie" width="122" height="151"/></g>
+      <path d="M170 510h58m-17-16l18 16-18 16" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+      <g transform="translate(264 426) rotate(6)"><use href="#minutes" width="122" height="151"/></g><g color="#fcd274"><use href="#spark" x="180" y="440" width="36" height="36"/></g>
     </svg>
   </div>
 </section>
@@ -146,8 +147,8 @@
 <section class="band tint" id="features">
   <h2>会議の録画で困ることを、先回り</h2>
   <div class="feats">
-    <article><svg viewBox="0 0 400 220" class="art t"><svg x="16" y="22" width="92" height="92"><use href="#p-aoi"/></svg><svg x="16" y="118" width="92" height="92"><use href="#p-me"/></svg><g color="#14a89a"><use href="#wave" x="120" y="46" width="110" height="44"/></g><g color="#8b6cf0"><use href="#wave" x="120" y="142" width="110" height="44"/></g><path d="M244 68h34m-10-10l12 10-12 10M244 164h34m-10-10l12 10-12 10" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><use href="#paper" x="298" y="22" width="74" height="92"/><use href="#paper" x="298" y="118" width="74" height="92"/><text x="335" y="80" font-size="24" font-weight="900" text-anchor="middle" fill="#0f8e83">相手</text><text x="335" y="176" font-size="24" font-weight="900" text-anchor="middle" fill="#7355d6">自分</text></svg>
-      <h3>相手の声と自分の声を、別々にも残す</h3><p>動画には両方を混ぜて入れ、声だけのファイルも 1 つずつ作れます。あとから片方だけ音量を変えられます。</p></article>
+    <article><svg viewBox="0 0 400 220" class="art t"><svg x="16" y="22" width="92" height="92"><use href="#p-aoi"/></svg><svg x="16" y="118" width="92" height="92"><use href="#p-me"/></svg><g color="#14a89a"><use href="#wave" x="116" y="46" width="104" height="42"/></g><g color="#8b6cf0"><use href="#wave" x="116" y="142" width="104" height="42"/></g><path d="M232 70l34 22m-4-13l4 13-14 2M232 162l34-22m-4 13l4-13-14-2" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><use href="#movie" x="282" y="54" width="100" height="124"/></svg>
+      <h3>相手の声も自分の声も、1 つの動画に</h3><p>録画すると、両方の声が入った動画が 1 つできます。あとで音量を別々に直したいときは、声だけのファイルも残せます。</p></article>
     <article><svg viewBox="0 0 400 220" class="art k"><rect x="26" y="70" width="348" height="116" rx="14" fill="#232a36"/><rect x="26" y="26" width="348" height="58" rx="14" fill="#4a3a12"/><use href="#warn" x="42" y="36" width="40" height="36"/><text x="94" y="63" font-size="22" font-weight="700" fill="#fcd274">相手の声が入っていません</text><text x="62" y="124" font-size="22" font-weight="700" fill="#2dd4bf">相手</text><rect x="124" y="108" width="212" height="18" rx="9" fill="#0d1016"/><text x="62" y="162" font-size="22" font-weight="700" fill="#a78bfa">自分</text><rect x="124" y="146" width="212" height="18" rx="9" fill="#0d1016"/><rect x="124" y="146" width="136" height="18" rx="9" fill="#22c55e"/></svg>
       <h3>音が取れていないと、すぐ知らせる</h3><p>「録ったのに無音だった」を防ぐ警告です。会議のタブやウィンドウを録っていれば、録画には映りません。</p></article>
     <article><svg viewBox="0 0 400 220" class="art y"><rect x="30" y="36" width="340" height="46" rx="12" fill="#111827"/><text x="200" y="68" font-size="25" font-weight="900" text-anchor="middle" fill="#fff">72 分の会議</text><path d="M302 26v66" stroke="#e5383b" stroke-width="6" stroke-dasharray="10 7"/><path d="M166 94v24m-10-9l10 11 10-11M338 94v24m-10-9l10 11 10-11" fill="none" stroke="#111827" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="30" y="132" width="262" height="58" rx="12" fill="#fff"/><text x="161" y="170" font-size="25" font-weight="900" text-anchor="middle" fill="#111827">p01　59 分</text><rect x="304" y="132" width="78" height="58" rx="12" fill="#fff"/><text x="343" y="170" font-size="25" font-weight="900" text-anchor="middle" fill="#111827">p02</text></svg>
@@ -215,7 +216,7 @@
   <h3 class="sub">録画画面の見かた</h3>
   <div class="tour">
     <figure class="pins"><a href="img/setup.webp"><img src="img/setup.webp" width="2560" height="2048" alt="録画画面。左に録るもの、右に音声と画質、下に録画開始ボタンが並ぶ" loading="lazy"></a>
-      <b style="left:72%;top:4.5%">1</b><b style="left:23%;top:14.3%">2</b><b style="left:67%;top:14.3%">3</b><b style="left:71%;top:53.7%">4</b><b style="left:77%;top:75%">5</b><b style="left:63%;top:94.3%">6</b></figure>
+      <b style="left:72%;top:4.5%">1</b><b style="left:23%;top:14.3%">2</b><b style="left:67%;top:14.3%">3</b><b style="left:71%;top:53.7%">4</b><b style="left:77%;top:75%">5</b><b style="left:63%;top:92.4%">6</b></figure>
     <ol class="keys">
       <li><strong>会議名</strong>空欄でも、録っているタブの名前から自動で付きます。</li>
       <li><strong>何を録る？</strong>選ぶと、下に実際の映像が出ます。</li>
@@ -305,12 +306,12 @@
 
   <div class="tour">
     <figure class="pins"><a href="img/autocut.webp"><img src="img/autocut.webp" width="2560" height="2120" alt="編集画面。左にプレビュー、右に自動カットの設定、下に映像と声のタイムライン" loading="lazy"></a>
-      <b style="left:97%;top:44.6%">1</b><b style="left:71.5%;top:89%">2</b><b style="left:72%;top:62.5%">3</b><b style="left:12.5%;top:78.5%">4</b><b style="left:88%;top:2.9%">5</b></figure>
+      <b style="left:97%;top:44.6%">1</b><b style="left:66.4%;top:88%">2</b><b style="left:72%;top:62.5%">3</b><b style="left:14.6%;top:87.2%">4</b><b style="left:88%;top:2.9%">5</b></figure>
     <ol class="keys">
       <li><strong>候補を探す</strong>無音で、画面も動いていない時間を探します。長さや音量の条件は上のつまみで変えられます。</li>
       <li><strong>黄色い枠が候補</strong>クリックで選ぶ、外す。前後を再生して確かめられます。</li>
       <li><strong>選んだ所をカット</strong>一覧の下のボタンでまとめて削ります。Ctrl+Z でいつでも戻せます。</li>
-      <li><strong>声と映像のタイムライン</strong>相手の声、自分の声、画面の変化が、時間の順に並びます。</li>
+      <li><strong>声と映像のタイムライン</strong>声の大きさと画面の変化が、時間の順に並びます。</li>
       <li><strong>書き出し</strong>動画（MP4）か、音声のみ（M4A）を選んで保存します。</li>
     </ol>
   </div>
@@ -326,7 +327,7 @@
 
   <div class="cards3">
     <article><svg viewBox="0 0 360 170" class="art k2"><rect x="20" y="58" width="320" height="56" rx="8" fill="#2c3a58"/><g color="#2dd4bf"><use href="#wave" x="28" y="66" width="100" height="40"/><use href="#wave" x="132" y="66" width="100" height="40"/><use href="#wave" x="236" y="66" width="98" height="40"/></g><rect x="118" y="50" width="112" height="72" fill="#4f8cff" fill-opacity=".4" stroke="#8fb4ff" stroke-width="4"/><svg x="214" y="104" width="44" height="52"><use href="#hand"/></svg><rect x="148" y="8" width="52" height="34" rx="8" fill="#fff"/><text x="174" y="33" font-size="22" font-weight="900" text-anchor="middle" fill="#111827">X</text></svg><h4>自分で範囲を選んでカット</h4><p>タイムラインをドラッグして X キー。カットの端は引っぱって調整、ダブルクリックで元に戻ります。</p></article>
-    <article><svg viewBox="0 0 360 170" class="art k2"><text x="24" y="58" font-size="22" font-weight="700" fill="#2dd4bf">相手</text><rect x="90" y="44" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="44" width="180" height="12" rx="6" fill="#2dd4bf"/><circle cx="270" cy="50" r="15" fill="#fff"/><text x="24" y="124" font-size="22" font-weight="700" fill="#a78bfa">自分</text><rect x="90" y="110" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="110" width="84" height="12" rx="6" fill="#a78bfa"/><circle cx="174" cy="116" r="15" fill="#fff"/></svg><h4>声の大きさを、別々に調整</h4><p>「相手の声が小さい」「自分のマイクが大きい」を直せます。片方だけ消すこともできます。</p></article>
+    <article><svg viewBox="0 0 360 170" class="art k2"><text x="24" y="58" font-size="22" font-weight="700" fill="#2dd4bf">相手</text><rect x="90" y="44" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="44" width="180" height="12" rx="6" fill="#2dd4bf"/><circle cx="270" cy="50" r="15" fill="#fff"/><text x="24" y="124" font-size="22" font-weight="700" fill="#a78bfa">自分</text><rect x="90" y="110" width="250" height="12" rx="6" fill="#3d4d70"/><rect x="90" y="110" width="84" height="12" rx="6" fill="#a78bfa"/><circle cx="174" cy="116" r="15" fill="#fff"/></svg><h4>声の大きさを、別々に調整</h4><p>録画画面で「別ファイルでも残す」を ON にして録ると、「相手の声が小さい」「自分のマイクが大きい」を直せます。片方だけ消すこともできます。</p></article>
     <article><a href="img/export.webp"><img src="img/export.webp" width="2560" height="1720" alt="書き出しの画面。動画か音声のみを選び、長さ・ファイル数・合計サイズの目安が出る" loading="lazy"></a><h4>書き出す前に、大きさが分かる</h4><p>解像度やフレームレートを下げると小さくなります。合計サイズの目安を見ながら決められます。</p></article>
   </div>
 
@@ -338,7 +339,7 @@
 
 <section class="band" id="files">
   <h2>保存する</h2>
-  <p class="lead">録画ごとに 1 つのフォルダができ、動画も音声も編集版もその中にまとまります。名前は日時から始まるので、名前順に並べるだけで時系列になります。</p>
+  <p class="lead">録画ごとに 1 つのフォルダができ、動画も編集版もその中にまとまります。名前は日時から始まるので、名前順に並べるだけで時系列になります。</p>
   <div class="tree">
     <div class="dirs">
       <p>選んだ保存先フォルダの中</p>
@@ -349,10 +350,9 @@
       </ul>
     </div>
     <ul class="kinds">
-      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="44" width="64" height="42" rx="7" fill="#e5383b"/><path d="M43 54l18 11-18 11z" fill="#fff"/></svg><div><code>…_p01.mp4</code><p>画面と、両方の声を混ぜた音。<strong>AI に渡すのはこれ</strong></p></div></li>
-      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#14a89a"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_相手.m4a</code><p>相手の声だけ</p></div></li>
-      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><g color="#8b6cf0"><use href="#wave" x="14" y="50" width="72" height="34"/></g></svg><div><code>…_p01_自分.m4a</code><p>自分の声だけ</p></div></li>
+      <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="44" width="64" height="42" rx="7" fill="#e5383b"/><path d="M43 54l18 11-18 11z" fill="#fff"/></svg><div><code>…_p01.mp4</code><p>画面と、相手と自分の両方の声。<strong>AI に渡すのはこれ</strong></p></div></li>
       <li><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper"/><rect x="18" y="38" width="64" height="42" rx="7" fill="#4f8cff"/><path d="M43 48l18 11-18 11z" fill="#fff"/><svg x="52" y="74" width="40" height="40"><use href="#scissors"/></svg></svg><div><code>…_編集_p01.mp4</code><p>編集して書き出したもの</p></div></li>
+      <li class="opt"><svg viewBox="0 0 100 124" width="64" height="79"><use href="#paper" width="72" height="89"/><g color="#14a89a"><use href="#wave" x="9" y="26" width="46" height="20"/></g><g filter="drop-shadow(0 0 2px #0005)"><use href="#paper" x="28" y="35" width="72" height="89"/></g><g color="#8b6cf0"><use href="#wave" x="37" y="74" width="54" height="24"/></g></svg><div><code>…_p01_相手.m4a</code> <code>…_p01_自分.m4a</code><p>声だけのファイル。録画画面で「別ファイルでも残す」を ON にしたときだけできます</p></div></li>
     </ul>
   </div>
   <p class="lead">ファイル名の読み方。フォルダの名前は、このうち日時と会議名の部分です。</p>

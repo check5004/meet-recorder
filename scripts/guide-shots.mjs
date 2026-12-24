@@ -90,9 +90,7 @@ function makeMedia() {
     const cut = ['-ss', String(ss), '-t', String(len)], aud = ['-c:a', 'libopus', '-b:a', '32k', '-compression_level', '0'];
     ffmpeg(...cut, '-i', join(TMP, 'v.mp4'), ...cut, '-i', join(TMP, 'sys.wav'), ...cut, '-i', join(TMP, 'mic.wav'),
       '-filter_complex', '[1:a][2:a]amix=2:normalize=0[a]', '-map', '0:v', '-map', '[a]', '-c:v', 'copy', ...aud, join(TMP, `${base}_${p}.mp4`));
-    ffmpeg(...cut, '-i', join(TMP, 'sys.wav'), ...aud, '-f', 'mp4', join(TMP, `${base}_${p}_相手.m4a`));
-    ffmpeg(...cut, '-i', join(TMP, 'mic.wav'), ...aud, '-f', 'mp4', join(TMP, `${base}_${p}_自分.m4a`));
-    MEDIA.push(`${base}_${p}.mp4`, `${base}_${p}_相手.m4a`, `${base}_${p}_自分.m4a`);
+    MEDIA.push(`${base}_${p}.mp4`);
   }
   // ライブラリに並べるほかの録画（短い映像。一覧の長さは撮影時に入れる）
   for (const [name, scene] of [['2026-12-21_1500_デザインレビュー', 'plan'], ['2026-12-18_1300_お客様との打ち合わせ', 'faces']]) {
@@ -211,7 +209,7 @@ await wait(4000);
 // 24 分録ったことにする（大きさは「議事録向け」の目安どおり）
 await page.evaluate((min) => {
   const r = window.__mr.S.rec; r.recMs += min * 60000; r.startedAt -= min * 60000;
-  r.seg.recs.forEach((x, i) => { x.sink.bytes += min * (i ? 0.48e6 : 2.73e6); });
+  for (const x of r.seg.recs) x.sink.bytes += min * 2.73e6;
 }, 24.3);
 await wait(700);
 await page.setViewportSize({ width: 1280, height: 940 });
@@ -238,6 +236,7 @@ await page.keyboard.press('Escape');
 
 // 5. ライブラリ
 await go('#/library');
+await page.mouse.move(5, 790);
 await wait(1500);
 await page.evaluate(() => {
   const { LIB } = window.__mr;
@@ -245,7 +244,7 @@ await page.evaluate(() => {
   for (const e of LIB.values()) {
     const sec = /^2026-12-23/.test(e.base) ? 1467 : /レビュー/.test(e.title) ? 2894 : /打ち合わせ/.test(e.title) ? 3412 : 4320;
     e.durSec = sec;
-    for (const f of e.files) f.size = sec * (e.files.length > 3 ? 0.5 : 1) * (f.kind === 'main' ? 45500 : 8000);
+    for (const f of e.files) f.size = sec / e.files.length * 45500;
   }
   document.querySelector('.library input[type=search]').dispatchEvent(new Event('input'));
 });

@@ -127,6 +127,7 @@ kbd { min-width: 46px; height: 46px; padding: 0 12px; display: grid; place-items
 .dirs .on { background: #fde3a2; color: #111827; font-weight: 700; } .dirs .on::after { content: ""; position: absolute; left: 100%; top: calc(50% - 13px); border: 13px solid transparent; border-left: 16px solid #fde3a2; border-right: 0; }
 .kinds { display: grid; gap: 14px; padding: clamp(18px, 2.5vw, 28px); border-radius: 20px; background: #fde3a2; color: #111827; }
 .kinds li { display: flex; gap: 16px; align-items: center; } .kinds svg { flex: none; filter: drop-shadow(0 2px 5px #0004); } .kinds code { font-weight: 700; font-size: 16px; } .kinds p { font-size: 15px; line-height: 1.6; }
+.kinds .opt { padding-top: 14px; border-top: 2px dashed #c79a35; } .kinds .opt code { display: inline-block; margin-right: 10px; }
 details { border-block: 1px solid var(--line); padding-block: 14px; } summary { cursor: pointer; font-weight: 900; font-size: 18px; min-height: 44px; display: list-item; padding-block: 6px; }
 details ol { list-style: decimal; padding-left: 1.6em; margin-block: 12px; display: grid; gap: 8px; } details p { margin-top: 8px; }
 

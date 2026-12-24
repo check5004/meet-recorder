@@ -96,6 +96,7 @@ select.input { padding-right: 26px; }
 .kv .v.warn { color: #fcd34d; }
 .check { display: flex; align-items: flex-start; gap: 8px; margin: 10px 0; cursor: pointer; }
 .check input { margin-top: 3px; accent-color: var(--accent); }
+.check small { display: block; }
 .check.sm { margin: 0; font-size: 13px; align-items: center; }
 .check.sm input { margin-top: 0; }
 .switch { position: relative; display: inline-block; width: 36px; height: 20px; flex: none; }
