@@ -11,7 +11,7 @@ import { analyze, loadCachedAnalysis } from '../editor/analyze.js';
 import { Player } from '../editor/player.js';
 import { Timeline } from '../editor/timeline.js';
 import { exportProject, exportBaseName, estimateBytes, outSizeFor } from '../editor/export.js';
-import { uploadEntry } from '../drive.js';
+import { uploadEntry, driveConfigured } from '../drive.js';
 import { openDriveDialog } from './dialogs.js';
 import { openFiles, openFolder, hasFolder } from './open.js';
 
@@ -334,7 +334,7 @@ export function mountEditor(root, base) {
           h('div', { class: 'kv' }, h('span', null, '保存先'),
             store.dir ? h('span', { class: 'v' }, icon('folder', 16), store.dir.name || '選んだフォルダ') : h('span', { class: 'v' }, 'ダウンロード'),
             canPickFolder() && !store.dir ? h('button', { class: 'btn sm', onClick: async () => { await chooseDir(); draw(); } }, 'フォルダを選ぶ') : null),
-          h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: eo.toDrive, onChange: (e) => { eo.toDrive = e.target.checked; saveCfg(); } }), h('span', null, '書き出したら Google ドライブにも保存する')),
+          driveConfigured() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: eo.toDrive, onChange: (e) => { eo.toDrive = e.target.checked; saveCfg(); } }), h('span', null, '書き出したら Google ドライブにも保存する')) : null,
           h('p', { class: 'hint' }, '元の録画はそのまま残ります。書き出したファイル名：', h('code', null, exportBaseName(P, new Set(LIB.keys())).base + '_p01.' + (eo.kind === 'video' && P.hasVideo ? 'mp4' : 'm4a'))));
       };
       draw();
@@ -365,7 +365,7 @@ export function mountEditor(root, base) {
         const e2 = await addEntryFromFiles(baseName, files, { fromDir: !!useDir, title: outTitle, when: entry.when, durSec: res.filter((r) => r.kind === 'main').reduce((s, r) => s + r.durSec, 0) });
         if (!useDir) for (const r of res) downloadBlob(r.blob, r.name);
         showDone(e2, res);
-        if (eo.toDrive) uploadEntry(e2, new Set(['main', ...(eo.separate ? ['sys', 'mic'] : [])])).then(() => toast('ドライブに保存しました', 'ok')).catch((err) => toast(err.message, 'error', 8000));
+        if (eo.toDrive && driveConfigured()) uploadEntry(e2, new Set(['main', ...(eo.separate ? ['sys', 'mic'] : [])])).then(() => toast('ドライブに保存しました', 'ok')).catch((err) => toast(err.message, 'error', 8000));
       } catch (err) {
         m.close();
         if (err.name === 'AbortError') toast('書き出しを中止しました');
@@ -382,7 +382,7 @@ export function mountEditor(root, base) {
           { label: 'ファイルを開く', icon: 'play', onClick: () => openFiles(e2) },
           hasFolder(e2) ? { label: 'フォルダを開く', icon: 'folder', onClick: () => openFolder() } : null,
           { label: 'ライブラリで見る', onClick: () => { location.hash = '#/library'; } },
-          cfg.exportOpts.toDrive ? { label: '閉じる', kind: 'primary' } : { label: 'ドライブに保存', kind: 'primary', icon: 'drive', onClick: () => openDriveDialog(e2) },
+          cfg.exportOpts.toDrive || !driveConfigured() ? { label: '閉じる', kind: 'primary' } : { label: 'ドライブに保存', kind: 'primary', icon: 'drive', onClick: () => openDriveDialog(e2) },
         ].filter(Boolean),
       });
     }

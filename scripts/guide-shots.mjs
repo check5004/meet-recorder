@@ -236,7 +236,6 @@ await shot('finish');
 await page.keyboard.press('Escape');
 
 // 5. ライブラリ
-await page.evaluate(() => { window.__mr.cfg.gClientId = 'x'; }); // ドライブの初期設定が済んだ見た目にする
 await go('#/library');
 await wait(1500);
 await page.evaluate(() => {
@@ -246,7 +245,6 @@ await page.evaluate(() => {
     const sec = /^2026-12-23/.test(e.base) ? 1467 : /レビュー/.test(e.title) ? 2894 : /打ち合わせ/.test(e.title) ? 3412 : 4320;
     e.durSec = sec;
     for (const f of e.files) f.size = sec * (e.files.length > 3 ? 0.5 : 1) * (f.kind === 'main' ? 45500 : 8000);
-    if (/レビュー/.test(e.title)) for (const f of e.files) e.drive.files[f.name] = { id: 'x' };
   }
   document.querySelector('.library input[type=search]').dispatchEvent(new Event('input'));
 });

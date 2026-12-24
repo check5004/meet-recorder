@@ -7,7 +7,6 @@ import { store, canPickFolder } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
 import { titleBox } from './titlebox.js';
 import { openFiles, openFolder, hasFolder } from './open.js';
-import { GUIDE_URL } from '../version.js';
 
 function kindPicker(e, initial) {
   const kinds = ['main', 'sys', 'mic'].filter((k) => e.files.some((f) => f.kind === k));
@@ -24,18 +23,8 @@ function kindPicker(e, initial) {
   return { el, sel };
 }
 
-/** Google ドライブに保存するダイアログ */
+/** Google ドライブに保存するダイアログ（呼び出すボタンは driveConfigured() のときだけ出す） */
 export function openDriveDialog(e) {
-  if (!driveConfigured()) {
-    modal({
-      title: 'Google ドライブ連携の初期設定がまだです',
-      body: h('div', null,
-        h('p', null, 'ドライブに保存するには、最初の 1 回だけ Google の「OAuth クライアント ID」を作って設定画面に入れる必要があります（10 分ほど）。'),
-        h('p', null, h('a', { href: GUIDE_URL + '#drive', target: '_blank', rel: 'opener' }, '手順を見る'))),
-      actions: [{ label: '閉じる' }, { label: '設定を開く', kind: 'primary', onClick: () => { location.hash = '#/settings'; } }],
-    });
-    return;
-  }
   const title = titleBox({ value: e.title, cls: 'input lg', placeholder: '会議名' });
   const picker = kindPicker(e, cfg.gPick);
   const dest = h('div', { class: 'hint' }, 'マイドライブ ／ ', cfg.gRoot || '会議レコーダー', cfg.gPerMeeting ? ' ／ （会議名のフォルダ）' : '');
@@ -73,6 +62,7 @@ export function showFinishSheet(e) {
   updName();
   const save = async () => { if (title.value.trim() && title.value.trim() !== e.title) await renameEntry(e, title.value, { files: true }); };
   const nMain = filesOfKind(e, 'main').length;
+  const canDrive = driveConfigured();
   const summary = h('div', { class: 'finish-summary' },
     h('div', null, h('b', null, fmtClock(e.recMs)), h('span', null, '録画時間')),
     h('div', null, h('b', null, fmtMB(totalSize(e))), h('span', null, '合計サイズ')),
@@ -86,15 +76,15 @@ export function showFinishSheet(e) {
     body: h('div', { class: 'finish' },
       h('label', { class: 'field' }, h('span', null, '会議名'), title.el, namePreview),
       summary,
-      h('p', { class: 'hint' }, 'ドライブには自動で送りません。残したいときだけ保存してください。'),
+      canDrive ? h('p', { class: 'hint' }, 'ドライブには自動で送りません。残したいときだけ保存してください。') : null,
       h('div', { class: 'choices' },
         choice('edit', '編集する', '無音カット・分割・サイズ調整', () => { location.hash = '#/edit/' + encodeURIComponent(e.base); }),
-        choice('drive', 'Google ドライブに保存', '選んだものだけ送ります', () => openDriveDialog(e), 'primary'),
+        canDrive ? choice('drive', 'Google ドライブに保存', '選んだものだけ送ります', () => openDriveDialog(e), 'primary') : null,
         e.fromDir
           ? choice('check', 'PC に置いておく', 'あとでライブラリから操作できます', () => {})
           : canPickFolder()
-            ? choice('folder', 'PC のフォルダに保存', store.dir ? `「${store.dir.name || '保存先フォルダ'}」に保存します` : '保存先フォルダを選んで保存します', () => saveToFolderUI(e))
-            : choice('download', 'ダウンロード', '動画を PC に保存', () => downloadEntry(e)),
+            ? choice('folder', 'PC のフォルダに保存', store.dir ? `「${store.dir.name || '保存先フォルダ'}」に保存します` : '保存先フォルダを選んで保存します', () => saveToFolderUI(e), canDrive ? '' : 'primary')
+            : choice('download', 'ダウンロード', '動画を PC に保存', () => downloadEntry(e), canDrive ? '' : 'primary'),
       ),
       h('div', { class: 'finish-foot' },
         h('button', { class: 'btn ghost', onClick: () => openFiles(e) }, icon('play', 14), 'ファイルを開く'),
@@ -108,7 +98,7 @@ export function showFinishSheet(e) {
 }
 
 export async function confirmDelete(e) {
-  const unsaved = e.files.some((f) => !e.drive.files[f.name]);
+  const unsaved = driveConfigured() && e.files.some((f) => !e.drive.files[f.name]);
   const ok = await confirmDialog('録画を削除しますか？',
     `「${e.title}」のファイル ${e.files.length} 個を${e.fromDir ? ' PC から' : ''}削除します。` + (unsaved ? '\nドライブに保存していないファイルも含まれます。' : '') + '\n元に戻せません。', '削除する', true);
   if (ok) await deleteEntry(e);

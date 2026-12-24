@@ -39,8 +39,8 @@ export function mountLibrary(root) {
   const updDrive = () => {
     head.querySelector('.fname').textContent = store.dir ? (store.dir.name || '選んだフォルダ') : '保存先フォルダ未選択';
     head.querySelector('.fopen').textContent = store.dir ? 'を開く' : '（クリックで選ぶ）';
-    if (!driveConfigured()) { driveChip.className = 'chip'; driveChip.textContent = 'ドライブ：未設定'; driveBtn.textContent = '設定'; driveBtn.onclick = () => { location.hash = '#/settings'; }; }
-    else if (driveConnected()) { driveChip.className = 'chip ok'; driveChip.textContent = 'ドライブ：接続中'; driveBtn.textContent = '切断'; driveBtn.onclick = disconnect; }
+    driveChip.hidden = driveBtn.hidden = !driveConfigured(); // 使えないときは出さない
+    if (driveConnected()) { driveChip.className = 'chip ok'; driveChip.textContent = 'ドライブ：接続中'; driveBtn.textContent = '切断'; driveBtn.onclick = disconnect; }
     else { driveChip.className = 'chip'; driveChip.textContent = 'ドライブ：未接続'; driveBtn.textContent = '接続'; driveBtn.onclick = () => getToken().catch((e) => toast(e.message, 'error')); }
   };
   const renderList = () => {
@@ -118,6 +118,7 @@ function buildCard(e, fresh) {
       const bar = prog.querySelector('.pbar'); bar.hidden = p.ratio == null; bar.firstChild.style.width = Math.round((p.ratio || 0) * 100) + '%';
     }
     menu.querySelector('.m-folder').hidden = !hasFolder(e);
+    btnDrive.hidden = !driveConfigured();
     btnDrive.disabled = e.state === 'uploading';
     btnSave.hidden = e.fromDir || !canPickFolder() || !e.files.some((f) => f.blob);
     btnDrive.querySelector('.lbl').textContent = e.state === 'error' ? '続きから保存' : ds === 'all' ? 'ドライブ（済）' : 'ドライブへ';
