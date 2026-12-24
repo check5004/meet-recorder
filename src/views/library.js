@@ -1,7 +1,7 @@
 // ライブラリ：録画の一覧・ドライブ保存・削除・編集へ
 import { h, icon, toast, fmtDate, fmtDur, fmtMB, fill } from '../util.js';
-import { unsavedEntries, LIB, libEvents, sortedEntries, markSeen, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, filesOfKind } from '../library.js';
-import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
+import { unsavedEntries, LIB, libEvents, sortedEntries, markSeen, scanFolder, ensureThumb, ensureDuration, totalSize, renameEntry, downloadEntry, filesOfKind, dirOf } from '../library.js';
+import { store, chooseDir, canPickFolder, onStore, placeName } from '../storage.js';
 import { driveConfigured, driveConnected, driveEvents, entryDriveStatus, getToken, disconnect } from '../drive.js';
 import { openDriveDialog, confirmDelete, saveToFolderUI } from './dialogs.js';
 import { openFiles, openFolder, hasFolder } from './open.js';
@@ -108,7 +108,7 @@ function buildCard(e, fresh) {
         e.state === 'error' ? h('span', { class: 'chip ng' }, 'ドライブ保存エラー') :
         ds === 'all' ? h('span', { class: 'chip ok' }, icon('check', 12), 'ドライブ保存済み') :
         ds === 'some' ? h('span', { class: 'chip ok' }, '一部ドライブ保存済み') : null,
-      e.fromDir ? h('span', { class: 'chip' }, 'PC') : h('span', { class: 'chip warn' }, 'PC に未保存（閉じると消えます）'),
+      e.fromDir ? h('span', { class: 'chip', title: placeName(dirOf(e)) }, 'PC') : h('span', { class: 'chip warn' }, 'PC に未保存（閉じると消えます）'),
       e.drive.folderLink ? h('a', { class: 'chip link', href: e.drive.folderLink, target: '_blank', rel: 'noopener' }, 'ドライブで開く ↗') : null);
     const p = e.progress;
     prog.hidden = !p;

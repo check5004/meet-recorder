@@ -44,6 +44,32 @@ export async function ensureDirPermission() {
   } catch { return false; }
 }
 
+// ---------- 録画ごとのフォルダ（保存先フォルダの 1 つ下） ----------
+/** 保存先フォルダの中のフォルダ。name が空なら保存先そのもの（フォルダに分ける前の録画は直下にある） */
+export const subDir = async (name, opts) => (name ? store.dir.getDirectoryHandle(name, opts) : store.dir);
+/** 録画のフォルダを用意して、その名前を返す。使えなければ ''（録画を失わないよう、保存先の直下に入れる） */
+export async function makeSubDir(name) {
+  try {
+    const d = await subDir(name, { create: true });
+    // 保存先が深い場所にあると、フォルダは作れても中のファイルが Windows の長さの上限（260 文字）を超えることがある。
+    // 録画のファイルより長い名前で、先に試しておく
+    const test = `${name}_test_0123456789abcdef.tmp`;
+    await d.getFileHandle(test, { create: true });
+    await d.removeEntry(test).catch(() => {});
+    return name;
+  } catch (e) {
+    log(`フォルダ「${name}」を使えないので、保存先の直下に入れます: ${e.name} ${e.message}`, 'warn');
+    await removeIfEmpty(name);
+    return '';
+  }
+}
+/** 録画のフォルダ（日時_会議名）が空なら消す。何か残っていれば（編集版・自分で入れたメモなど）ブラウザが断るので、そのまま残る */
+export async function removeIfEmpty(name) { if (/^\d{4}-\d\d-\d\d_\d{4}_/.test(name)) await store.dir.removeEntry(name).catch(() => {}); }
+/** dir の中に同じ名前のファイルかフォルダがあるか */
+export const exists = (dir, name) => dir.getFileHandle(name).then(() => true, (e) => e.name === 'TypeMismatchError');
+/** 画面に出す保存場所（例：録画 ／ 2026-12-17_0903_週次定例） */
+export const placeName = (sub) => (store.dir?.name || '保存先フォルダ') + (sub ? ` ／ ${sub}` : '');
+
 const CHECKPOINT_MS = 5 * 60 * 1000; // 録画中のファイルを定期的に確定（ブラウザが落ちても失わない）
 
 /** 録画データを少しずつフォルダに書く */

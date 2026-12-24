@@ -2,8 +2,8 @@
 import { h, icon, modal, toast, confirmDialog, fmtClock, fmtMB, fmtDur, fill } from '../util.js';
 import { baseFor } from '../naming.js';
 import { cfg, saveCfg } from '../settings.js';
-import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry, saveToFolder } from '../library.js';
-import { store, canPickFolder } from '../storage.js';
+import { KIND_LABEL, filesOfKind, totalSize, renameEntry, deleteEntry, downloadEntry, saveToFolder, dirOf } from '../library.js';
+import { store, canPickFolder, placeName } from '../storage.js';
 import { uploadEntry, driveConfigured } from '../drive.js';
 import { titleBox } from './titlebox.js';
 import { openFiles, openFolder, hasFolder } from './open.js';
@@ -67,7 +67,7 @@ export function showFinishSheet(e) {
     h('div', null, h('b', null, fmtClock(e.recMs)), h('span', null, '録画時間')),
     h('div', null, h('b', null, fmtMB(totalSize(e))), h('span', null, '合計サイズ')),
     h('div', null, h('b', null, String(nMain)), h('span', null, nMain > 1 ? 'ファイル（分割）' : 'ファイル')),
-    h('div', { class: e.fromDir ? '' : 'warn' }, h('b', null, e.fromDir ? 'PC に保存済み' : 'まだ PC に未保存'), h('span', null, e.fromDir ? (store.dir?.name || '保存先フォルダ') : 'アプリを閉じると消えます')));
+    h('div', { class: e.fromDir ? '' : 'warn' }, h('b', null, e.fromDir ? 'PC に保存済み' : 'まだ PC に未保存'), h('span', { title: e.fromDir ? placeName(dirOf(e)) : null }, e.fromDir ? (store.dir?.name || '保存先フォルダ') : 'アプリを閉じると消えます')));
   const choice = (ic, label, desc, fn, kind = '') => h('button', { class: 'choice ' + kind, onClick: async () => { m.close(); await save(); fn(); } },
     icon(ic, 26), h('span', { class: 'c-label' }, label), h('span', { class: 'c-desc' }, desc));
   const m = modal({

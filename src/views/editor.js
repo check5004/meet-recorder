@@ -1,8 +1,9 @@
 // 編集画面：プレビュー・タイムライン・自動カット・分割・音声・書き出し
 import { h, icon, toast, modal, fmtDur, fmtMB, clamp, $, fill } from '../util.js';
 import { cfg, saveCfg } from '../settings.js';
-import { LIB, sortedEntries, markSeen, ensureThumb, totalSize, renameEntry, addEntryFromFiles, scanFolder } from '../library.js';
-import { store, canPickFolder, chooseDir, downloadBlob } from '../storage.js';
+import { LIB, sortedEntries, markSeen, ensureThumb, totalSize, renameEntry, addEntryFromFiles, scanFolder, dirOf } from '../library.js';
+import { store, canPickFolder, chooseDir, downloadBlob, subDir, makeSubDir, removeIfEmpty, placeName } from '../storage.js';
+import { editDirName } from '../naming.js';
 import {
   openProject, closeProject, onProject, commit, setMix, undo, redo, addCut, removeCut, keptSegments, outDuration, cutTotal,
   proposeCuts, autoSplits, chunks, srcToOut,
@@ -309,6 +310,7 @@ export function mountEditor(root, base) {
       const list = chunks(P);
       const total = list.reduce((s, c) => s + c.len, 0);
       const srcSize = outSizeFor(P, 0);
+      const name = exportBaseName(P, new Set(LIB.keys()));
       const body = h('div', { class: 'form export' });
       const draw = () => {
         const v = eo.kind === 'video' && P.hasVideo;
@@ -332,10 +334,10 @@ export function mountEditor(root, base) {
             h('div', null, h('b', null, String(list.length)), h('span', null, 'ファイル')),
             h('div', null, h('b', null, '約 ' + fmtMB(est)), h('span', null, '合計サイズ（目安）'))),
           h('div', { class: 'kv' }, h('span', null, '保存先'),
-            store.dir ? h('span', { class: 'v' }, icon('folder', 16), store.dir.name || '選んだフォルダ') : h('span', { class: 'v' }, 'ダウンロード'),
+            store.dir ? h('span', { class: 'v' }, icon('folder', 16), placeName(dirOf(entry) || editDirName(name.base))) : h('span', { class: 'v' }, 'ダウンロード'),
             canPickFolder() && !store.dir ? h('button', { class: 'btn sm', onClick: async () => { await chooseDir(); draw(); } }, 'フォルダを選ぶ') : null),
           driveConfigured() ? h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: eo.toDrive, onChange: (e) => { eo.toDrive = e.target.checked; saveCfg(); } }), h('span', null, '書き出したら Google ドライブにも保存する')) : null,
-          h('p', { class: 'hint' }, '元の録画はそのまま残ります。書き出したファイル名：', h('code', null, exportBaseName(P, new Set(LIB.keys())).base + '_p01.' + (eo.kind === 'video' && P.hasVideo ? 'mp4' : 'm4a'))));
+          h('p', { class: 'hint' }, '元の録画はそのまま残ります。書き出したファイル名：', h('code', null, name.base + '_p01.' + (eo.kind === 'video' && P.hasVideo ? 'mp4' : 'm4a'))));
       };
       draw();
       modal({ title: '書き出し', wide: true, body, actions: [{ label: 'キャンセル' }, { label: '書き出す', kind: 'primary', icon: 'export', onClick: () => runExport() }] });
@@ -351,23 +353,26 @@ export function mountEditor(root, base) {
         locked: true,
         actions: [{ label: '中止', kind: 'danger', onClick: () => { ctrl.abort(); return true; } }] });
       const t0 = performance.now();
+      let sub = '';
       try {
         const useDir = store.dir && (await store.dir.queryPermission({ mode: 'readwrite' })) === 'granted';
+        if (useDir) sub = await makeSubDir(dirOf(entry) || editDirName(baseName)); // 元の録画と同じフォルダに入れる
         const res = await exportProject(P, {
-          kind: eo.kind, resH: eo.resH, fps: eo.fps, vkbps: eo.vkbps || 600, akbps: eo.akbps, rows, baseName, dir: useDir ? store.dir : null, separate: eo.separate,
+          kind: eo.kind, resH: eo.resH, fps: eo.fps, vkbps: eo.vkbps || 600, akbps: eo.akbps, rows, baseName, dir: useDir ? await subDir(sub) : null, separate: eo.separate,
         }, (p, t) => {
           bar.firstChild.style.width = Math.round(p * 100) + '%'; pctT.textContent = Math.round(p * 100) + '%';
           const el = (performance.now() - t0) / 1000, rem = p > 0.03 ? el / p - el : null;
           text.textContent = t + (rem != null ? `　残り 約 ${fmtDur(rem)}` : '');
         }, ctrl.signal);
         m.close();
-        const files = res.map((r) => ({ name: r.name, kind: r.kind, part: r.part, size: r.size, mime: r.mime, blob: r.blob }));
+        const files = res.map((r) => ({ name: r.name, dir: sub, kind: r.kind, part: r.part, size: r.size, mime: r.mime, blob: r.blob }));
         const e2 = await addEntryFromFiles(baseName, files, { fromDir: !!useDir, title: outTitle, when: entry.when, durSec: res.filter((r) => r.kind === 'main').reduce((s, r) => s + r.durSec, 0) });
         if (!useDir) for (const r of res) downloadBlob(r.blob, r.name);
         showDone(e2, res);
         if (eo.toDrive && driveConfigured()) uploadEntry(e2, new Set(['main', ...(eo.separate ? ['sys', 'mic'] : [])])).then(() => toast('ドライブに保存しました', 'ok')).catch((err) => toast(err.message, 'error', 8000));
       } catch (err) {
         m.close();
+        removeIfEmpty(sub);
         if (err.name === 'AbortError') toast('書き出しを中止しました');
         else { toast('書き出しに失敗しました：' + err.message, 'error', 10000); console.error(err); }
       }
@@ -377,7 +382,7 @@ export function mountEditor(root, base) {
         title: '書き出しが終わりました',
         body: h('div', null,
           h('ul', { class: 'files' }, res.map((r) => h('li', null, icon(r.kind === 'main' ? 'film' : 'wave', 16), r.name, h('span', { class: 'hint' }, ` ${fmtMB(r.size)}・${fmtDur(r.durSec)}`)))),
-          h('p', { class: 'hint' }, store.dir ? `「${store.dir.name || '選んだフォルダ'}」に保存しました。` : 'ダウンロードしました。')),
+          h('p', { class: 'hint' }, e2.fromDir ? `「${placeName(dirOf(e2))}」に保存しました。` : 'ダウンロードしました。')),
         actions: [
           { label: 'ファイルを開く', icon: 'play', onClick: () => openFiles(e2) },
           hasFolder(e2) ? { label: 'フォルダを開く', icon: 'folder', onClick: () => openFolder() } : null,

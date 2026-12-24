@@ -172,8 +172,9 @@ const go = async (hash) => { await page.evaluate((h) => { location.hash = h; }, 
 // フォルダと過去の録画・会議名の履歴を用意
 await page.goto(URL0 + '?debug');
 await page.evaluate(async (names) => {
-  const d = await window.showDirectoryPicker();
+  const root = await window.showDirectoryPicker();
   for (const n of names) {
+    const d = await root.getDirectoryHandle(n.replace(/_p\d+.*$/, ''), { create: true }); // 録画ごとのフォルダに入れる
     const w = await (await d.getFileHandle(n, { create: true })).createWritable();
     await w.write(await (await fetch('/__tmp/' + encodeURIComponent(n))).blob()); await w.close();
   }

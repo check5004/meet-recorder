@@ -1,7 +1,7 @@
 // 録画の一覧（PC のフォルダ／今回の録画）と、その状態の保存
-import { idb, log, safeName } from './util.js';
-import { parseBase, baseFor } from './naming.js';
-import { store, downloadBlob, chooseDir, ensureDirPermission } from './storage.js';
+import { idb, log, dlog, safeName } from './util.js';
+import { parseBase, baseFor, dirName, editDirName } from './naming.js';
+import { store, downloadBlob, chooseDir, ensureDirPermission, subDir, makeSubDir, removeIfEmpty, exists, placeName } from './storage.js';
 import { mediaDuration, thumbnailOf } from './media.js';
 import { rememberTitle } from './titles.js';
 
@@ -18,6 +18,15 @@ const titleFromBase = (b) => parseBase(b).title;
 /** ダウンロードやドライブで使う名前（日時_会議名）。ファイル名の土台 base とは別に、今の会議名から作る */
 export const fileStem = (e) => baseFor(e.when, e.title);
 export const outName = (e, f) => fileStem(e) + f.name.slice(e.base.length);
+/** 録画が入っているフォルダ（保存先フォルダの 1 つ下）の名前。直下にあるなら '' */
+export const dirOf = (e) => e.files.find((f) => f.dir)?.dir || '';
+/** まだ使われていない土台名。同じ分に同じ名前で録り直しても、前の録画に重ねて書かないようにする（…_2、…_3） */
+export async function freeBase(base) {
+  for (let n = 1; ; n++) {
+    const b = n > 1 ? `${base}_${n}` : base;
+    if (!LIB.has(b) && !(store.dir && await exists(store.dir, dirName(b)))) return b;
+  }
+}
 
 // isNew：まだ見ていない録画（左メニューの件数になる）。見たら markSeen で外す
 function newEntry(base, extra) {
@@ -55,8 +64,8 @@ export async function addFinished(rec) {
   saveState(e);
   LIB.set(e.base, e);
   rememberTitle(e.title);
-  // 録画中に会議名を変えていたら、PC のファイル名も今の名前に付け替える
-  if (e.fromDir && fileStem(e) !== e.base) await renameFiles(e).catch((err) => log('ファイル名を変えられませんでした: ' + err.message));
+  // 録画中に会議名を変えていたら、PC のフォルダ名・ファイル名も今の名前に付け替える
+  if (e.fromDir && rec.title !== rec.title0) await renameFiles(e).catch((err) => log('ファイル名を変えられませんでした: ' + err.message));
   libChanged(e);
   return e;
 }
@@ -72,6 +81,36 @@ export async function addEntryFromFiles(base, files, { fromDir, title, durSec, w
   return e;
 }
 
+/** 保存先フォルダの直下と、その 1 つ下のフォルダにある録画のファイルを集める（土台名 → ファイル） */
+async function listFiles(dir) {
+  const groups = new Map(), subs = [];
+  const read = async (d, sub) => {
+    const found = [];
+    for await (const h of d.values()) {
+      if (h.kind !== 'file') { if (!sub) subs.push(h); continue; }
+      const m = h.name.match(FILE_RE);
+      // 下のフォルダには関係のない動画もありうるので、日時の付いた名前（このアプリの録画）だけを拾う
+      if (m && (!sub || dateFromBase(m[1]) || dateFromBase(sub))) found.push([h, m]);
+    }
+    return Promise.all(found.map(async ([h, m]) => {
+      const f = await h.getFile();
+      return [m[1], { name: h.name, dir: sub, kind: kindOf(h.name), part: +m[2], size: f.size, mime: mimeFromName(h.name), mtime: f.lastModified }];
+    }));
+  };
+  const lists = [await read(dir, '')];
+  lists.push(...await Promise.all(subs.map((s) => read(s, s.name).catch((err) => { dlog(`フォルダ「${s.name}」を読み込めませんでした: ${err.message}`); return []; }))));
+  for (const [base, f] of lists.flat()) {
+    const g = groups.get(base) || [];
+    if (!f.size || g.some((x) => x.name === f.name)) continue; // 同じファイルが 2 か所にあれば、先に見つけたほうを使う
+    g.push(f); groups.set(base, g);
+  }
+  return groups;
+}
+
+// 読み込みと、名前の変更・削除は、重ならないように順番に行う（移している途中のフォルダを読むと、録画が欠けて見える）
+let queue = Promise.resolve();
+const inTurn = (fn) => { const p = queue.then(fn); queue = p.catch(() => {}); return p; };
+
 /** 保存先フォルダの中を読み込む */
 export async function scanFolder({ interactive = false } = {}) {
   const dir = store.dir;
@@ -80,41 +119,36 @@ export async function scanFolder({ interactive = false } = {}) {
     if ((await dir.queryPermission({ mode: 'readwrite' })) !== 'granted') {
       if (!interactive || (await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') return 0;
     }
-    const groups = new Map();
-    for await (const h of dir.values()) {
-      if (h.kind !== 'file') continue;
-      const m = h.name.match(FILE_RE); if (!m) continue;
-      const f = await h.getFile();
-      if (!f.size) continue;
-      const g = groups.get(m[1]) || [];
-      g.push({ name: h.name, kind: kindOf(h.name), part: +m[2], size: f.size, mime: mimeFromName(h.name), mtime: f.lastModified });
-      groups.set(m[1], g);
-    }
-    for (const [base, files] of groups) {
-      const old = LIB.get(base);
-      if (old && !old.fromDir) continue;
-      const e = old || newEntry(base, { fromDir: true, when: dateFromBase(base) || new Date(Math.min(...files.map((f) => f.mtime))) });
-      e.files = files.sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
-      if (!old) { await loadState(e); LIB.set(base, e); }
-    }
-    // フォルダから消えたものは一覧からも外す
-    for (const [base, e] of LIB) if (e.fromDir && !groups.has(base) && e.state !== 'uploading') LIB.delete(base);
-    libChanged();
-    return groups.size;
+    return await inTurn(() => readFolder(dir));
   } catch (err) { log('フォルダを読み込めませんでした: ' + err.message); return 0; }
+}
+async function readFolder(dir) {
+  const known = new Map([...LIB].filter(([, e]) => e.fromDir)); // 読み込んでいる間に増えた録画には触らない
+  const groups = await listFiles(dir);
+  for (const [base, files] of groups) {
+    const old = LIB.get(base);
+    if (old !== known.get(base)) continue;
+    const e = old || newEntry(base, { fromDir: true, when: dateFromBase(base) || dateFromBase(files[0].dir) || new Date(Math.min(...files.map((f) => f.mtime))) });
+    e.files = files.sort((a, b) => a.part - b.part || a.name.localeCompare(b.name));
+    if (!old) { await loadState(e); if (!LIB.has(base)) LIB.set(base, e); }
+  }
+  // フォルダから消えたものは一覧からも外す
+  for (const [base, e] of known) if (LIB.get(base) === e && !groups.has(base) && e.state !== 'uploading') LIB.delete(base);
+  libChanged();
+  return groups.size;
 }
 
 export async function fileBlob(e, f) {
   if (f.blob) return f.blob;
   if (!store.dir) throw new Error('保存先フォルダが選ばれていません');
-  return (await store.dir.getFileHandle(f.name)).getFile();
+  return (await (await subDir(f.dir)).getFileHandle(f.name)).getFile();
 }
 export const partsOf = (e) => [...new Set(e.files.map((f) => f.part))].sort((a, b) => a - b);
 export const filesOfKind = (e, k) => e.files.filter((f) => f.kind === k).sort((a, b) => a.part - b.part);
 export const totalSize = (e) => e.files.reduce((a, f) => a + f.size, 0);
 
 /**
- * 名前を変える。files: true なら PC のフォルダ内のファイル名も「日時_新しい名前」に付け替える
+ * 名前を変える。files: true なら PC のフォルダ名・ファイル名も「日時_新しい名前」に付け替える
  * （編集画面で開いている録画では files を付けないこと）
  */
 export async function renameEntry(e, title, { files = false } = {}) {
@@ -139,20 +173,18 @@ async function moveMeta(e, nb, renames) {
   LIB.delete(ob); e.base = nb; LIB.set(nb, e);
 }
 
-/** まだ PC に保存していない録画（メモリ上）を、保存先フォルダに書き込む。フォルダが無ければ選んでもらう */
+/** まだ PC に保存していない録画（メモリ上）を、保存先フォルダの中の「日時_会議名」フォルダに書き込む。保存先が無ければ選んでもらう */
 export async function saveToFolder(e) {
   if (e.fromDir) return true;
   if (!store.dir) await chooseDir();
   if (!store.dir || !(await ensureDirPermission())) return false;
-  const dir = store.dir;
   // 名前は今の会議名に合わせる（録画後に名前を変えていても反映）
   let nb = fileStem(e);
   if (nb !== e.base && LIB.has(nb)) nb = e.base;
   const plan = e.files.map((f) => ({ f, from: f.name, to: nb + f.name.slice(e.base.length) }));
-  for (const p of plan) {
-    if (!p.f.blob) throw new Error(`${p.from} のデータがありません（アプリを開き直した可能性があります）`);
-    if (await dir.getFileHandle(p.to).then(() => true, () => false)) throw new Error(`同じ名前のファイルがフォルダにあります：${p.to}`);
-  }
+  for (const p of plan) if (!p.f.blob) throw new Error(`${p.from} のデータがありません（アプリを開き直した可能性があります）`);
+  const sub = await makeSubDir(e.edited ? editDirName(nb) : dirName(nb)), dir = await subDir(sub);
+  for (const p of plan) if (await exists(dir, p.to)) throw new Error(`同じ名前のファイルがフォルダにあります：${p.to}`);
   e.progress = { text: 'PC のフォルダに保存しています…', ratio: 0 }; libChanged(e);
   const written = [];
   try {
@@ -164,51 +196,84 @@ export async function saveToFolder(e) {
     }
   } catch (err) {
     for (const n of written) await dir.removeEntry(n).catch(() => {});
+    await removeIfEmpty(sub);
     e.progress = { text: 'PC に保存できませんでした：' + err.message, error: true }; libChanged(e);
     throw err;
   }
   if (nb !== e.base) await moveMeta(e, nb, plan);
-  for (const p of plan) delete p.f.blob; // メモリを空ける（以後はフォルダから読む）
-  e.fromDir = true; e.progress = { text: `「${dir.name || '保存先フォルダ'}」に保存しました` };
+  for (const p of plan) { p.f.dir = sub; delete p.f.blob; } // メモリを空ける（以後はフォルダから読む）
+  e.fromDir = true; e.progress = { text: `「${placeName(sub)}」に保存しました` };
   saveState(e);
-  log(`PC に保存: ${e.base}（${plan.length} ファイル）`);
+  log(`PC に保存: ${placeName(sub)}（${plan.length} ファイル）`);
   setTimeout(() => { if (e.progress && !e.progress.ratio && !e.progress.error && e.state !== 'uploading') { e.progress = null; libChanged(e); } }, 6000);
   libChanged();
   return true;
 }
 /** PC に保存していない録画（アプリを閉じると消える） */
 export const unsavedEntries = () => [...LIB.values()].filter((e) => !e.fromDir && e.files.some((f) => f.blob));
-/** PC のファイル名を今の会議名に合わせる。できないとき（古いブラウザ・同名あり・保存中）は何もしない */
-async function renameFiles(e) {
-  const nb = fileStem(e);
-  if (nb === e.base || !e.fromDir || !store.dir || e.state === 'uploading' || LIB.has(nb)) return false;
+/** PC のファイル名とフォルダ名を今の会議名に合わせる。できないとき（古いブラウザ・同名あり・保存中）は何もしない */
+const renameFiles = (e) => inTurn(async () => {
+  const nb = fileStem(e), ob = e.base;
+  if (nb === ob || !e.fromDir || !store.dir || e.state === 'uploading' || LIB.has(nb)) return false;
   if ((await store.dir.queryPermission({ mode: 'readwrite' })) !== 'granted') return false;
   const plan = [];
   for (const f of e.files) {
-    const h = await store.dir.getFileHandle(f.name).catch(() => null);
+    const d = await subDir(f.dir), h = await d.getFileHandle(f.name).catch(() => null);
     if (!h || typeof h.move !== 'function') return false;
-    const to = nb + f.name.slice(e.base.length);
-    if (await store.dir.getFileHandle(to).then(() => true, () => false)) return false;
-    plan.push({ f, h, from: f.name, to });
+    const to = nb + f.name.slice(ob.length);
+    if (await exists(d, to)) return false;
+    plan.push({ f, h, d, from: f.name, to });
   }
-  const done = [];
-  try {
-    for (const p of plan) { await p.h.move(p.to); done.push(p); }
-  } catch (err) {
-    for (const p of done.reverse()) await p.h.move(p.from).catch(() => {});
-    throw err;
-  }
-  const ob = e.base;
+  if (!(await moveFolder(ob, nb, plan))) await moveFiles(plan);
   await moveMeta(e, nb, plan);
   saveState(e);
   log(`ファイル名を変更: ${ob} → ${nb}`);
   libChanged();
   return true;
-}
-export async function deleteEntry(e) {
-  if (e.fromDir && store.dir) {
-    for (const f of e.files) { try { await store.dir.removeEntry(f.name); } catch (err) { log(`削除できませんでした ${f.name}: ${err.message}`); } }
+});
+/** plan のとおりに名前を変える（toDir があればそのフォルダへ移す）。途中で失敗したら元に戻す */
+async function moveFiles(plan, toDir) {
+  const done = [];
+  try {
+    for (const p of plan) { await p.h.move(toDir || p.d, p.to); done.push(p); }
+  } catch (err) {
+    for (const p of done.reverse()) await p.h.move(p.d, p.from).catch(() => {});
+    throw err;
   }
+}
+/**
+ * 録画のフォルダ（名前が土台名と同じもの）を、中身ごと新しい名前にする。変えなかったら false。
+ * ブラウザではフォルダの名前を変えられないので、新しいフォルダにファイルを移して、空になった元のフォルダを消す。
+ * 編集版や自分で入れたメモなども一緒に移す。plan は、この録画のファイルの付け替え
+ */
+async function moveFolder(ob, nb, plan) {
+  const from = dirName(ob), to = dirName(nb);
+  const inside = [...LIB.values()].filter((x) => x.files.some((f) => f.dir === from));
+  if (from === to || !plan.every((p) => p.f.dir === from) || inside.some((x) => x.state === 'uploading') || await exists(store.dir, to)) return false;
+  const d = await subDir(from), all = plan.slice();
+  for await (const h of d.values()) {
+    if (h.kind !== 'file') return false; // 中にフォルダがあると移せない
+    if (!plan.some((p) => p.from === h.name)) all.push({ h, d, from: h.name, to: h.name });
+  }
+  const made = await makeSubDir(to);
+  if (!made) return false;
+  try { await moveFiles(all, await subDir(made)); }
+  catch (err) { log(`フォルダの名前を変えられませんでした: ${err.message}`, 'warn'); await removeIfEmpty(made); return false; }
+  for (const x of inside) for (const f of x.files) if (f.dir === from) f.dir = made;
+  await removeIfEmpty(from);
+  return true;
+}
+/** PC のファイルを消し、空になった録画のフォルダも消す。消せたファイルを返す */
+export const removeFiles = (files) => inTurn(async () => {
+  const gone = [];
+  for (const f of files) {
+    try { await (await subDir(f.dir)).removeEntry(f.name); gone.push(f); } catch (err) { log(`削除できませんでした ${f.name}: ${err.message}`); }
+  }
+  for (const d of new Set(gone.map((f) => f.dir))) await removeIfEmpty(d);
+  return gone;
+});
+export async function deleteEntry(e) {
+  if (e.fromDir && store.dir) await removeFiles(e.files);
   if (e.thumbUrl) URL.revokeObjectURL(e.thumbUrl);
   LIB.delete(e.base);
   for (const k of IDB_KEYS) idb.del(k + e.base);

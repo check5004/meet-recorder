@@ -1,7 +1,7 @@
 // Google ドライブ保存（drive.file 権限・再開可能アップロード）
 import { cfg } from './settings.js';
 import { log, now, sleep, safeName } from './util.js';
-import { fileBlob, saveState, libChanged, outName, markSeen } from './library.js';
+import { fileBlob, saveState, libChanged, outName, markSeen, removeFiles } from './library.js';
 import { baseFor, stripEdit } from './naming.js';
 import { store } from './storage.js';
 
@@ -171,7 +171,8 @@ export async function uploadEntry(e, kinds) {
     e.state = 'idle';
     e.progress = { text: `ドライブに保存しました（${todo.length} ファイル）`, done: true };
     if (cfg.gDeleteLocal && e.fromDir && store.dir) {
-      for (const f of todo) { try { await store.dir.removeEntry(f.name); e.files = e.files.filter((x) => x !== f); } catch (err) { log(`PC 側を削除できませんでした ${f.name}: ${err.message}`); } }
+      const gone = await removeFiles(todo);
+      e.files = e.files.filter((f) => !gone.includes(f));
     }
     return true;
   } catch (err) {

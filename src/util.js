@@ -65,7 +65,8 @@ export function fmtDate(d) {
 export function stamp(d = new Date()) {
   return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}`;
 }
-export function safeName(s) { return (s || '').replace(/[\\/:*?"<>|\n\r\t]/g, '_').replace(/\s+/g, ' ').trim() || '録画'; }
+/** ファイル名・フォルダ名に使える形にする。目に見えない制御文字（絵文字をつなぐ文字など）は、ブラウザが名前に使わせないので落とす */
+export function safeName(s) { return (s || '').replace(/[\\/:*?"<>|\n\r\t]/g, '_').replace(/[\p{Cc}\p{Cf}]/gu, '').replace(/\s+/g, ' ').trim() || '録画'; }
 export function escapeHtml(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
 // ---------- ログ ----------

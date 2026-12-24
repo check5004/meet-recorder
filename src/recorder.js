@@ -1,8 +1,9 @@
 // 録画エンジン：画面・内部音声・マイクを取り込み、MediaRecorder でファイルに書く
 import { cfg, isAudioOnly } from './settings.js';
 import { log, dlog, now, fmtClock } from './util.js';
-import { store, ensureDirPermission, chooseDir, FileSink, DownloadSink } from './storage.js';
-import { baseFor } from './naming.js';
+import { store, ensureDirPermission, chooseDir, subDir, makeSubDir, removeIfEmpty, placeName, FileSink, DownloadSink } from './storage.js';
+import { baseFor, dirName } from './naming.js';
+import { freeBase } from './library.js';
 
 export const R = new EventTarget();
 const emit = (name, detail) => R.dispatchEvent(new CustomEvent(name, { detail }));
@@ -346,6 +347,12 @@ export async function startRecording({ title } = {}) {
   if (cfg.useMic && !S.micTrack) await connectMic();
   const useDir = store.dir ? await ensureDirPermission() : false;
   if (store.dir && !useDir) log('保存先フォルダの許可がないため、ダウンロード保存にします', 'warn');
+  // 保存先フォルダの中に、この録画のフォルダ（日時_会議名）を作って、そこに書く
+  const startedDate = new Date();
+  const name = String(title || cfg.prefix || '会議').trim();
+  const base = await freeBase(baseFor(startedDate, name));
+  const sub = useDir ? await makeSubDir(dirName(base)) : '';
+  const dir = useDir ? await subDir(sub) : null;
 
   const vMime = audioOnly ? '' : pickMime('video');
   const aMime = pickMime('audio');
@@ -358,16 +365,14 @@ export async function startRecording({ title } = {}) {
     video = buildVideoPipeline(S.videoTrack, outW, outH, cfg.fps, crop);
   }
   const t = now();
-  const startedDate = new Date();
-  const name = String(title || cfg.prefix || '会議').trim();
   S.rec = {
-    base: baseFor(startedDate, name), title: name, title0: name, useDir, vMime, aMime, audioOnly, video, outW, outH,
+    base, title: name, title0: name, useDir, dir, sub, vMime, aMime, audioOnly, video, outW, outH,
     mixTrack: S.mixDest.stream.getAudioTracks()[0],
     seg: null, segNo: 0, recMs: 0, startedAt: t, startedDate, state: 'recording', out: [], stopping: false,
     switches: 0,
   };
   S.lastSysSound = S.lastMicSound = S.lastMotion = t; S.sysEver = S.micEver = false;
-  log(`録画開始: ${audioOnly ? '音声のみ' : `${outW}x${outH} ${cfg.fps}fps ${cfg.vkbps}kbps`} 形式=${vMime || aMime} 保存=${useDir ? 'フォルダ' : 'ダウンロード'}${cfg.splitMin > 0 ? ` 分割=${cfg.splitMin}分` : ''}`);
+  log(`録画開始: ${audioOnly ? '音声のみ' : `${outW}x${outH} ${cfg.fps}fps ${cfg.vkbps}kbps`} 形式=${vMime || aMime} 保存=${useDir ? `フォルダ「${placeName(sub)}」` : 'ダウンロード'}${cfg.splitMin > 0 ? ` 分割=${cfg.splitMin}分` : ''}`);
   S.rec.seg = startSegment(S.rec);
   emit('change');
   return true;
@@ -379,7 +384,7 @@ function startSegment(rec) {
   const seg = { no: rec.segNo, recMs: 0, recs: [] };
   const mk = (stream, mime, opts, suffix) => {
     const name = `${rec.base}_p${no}${suffix}.${extOf(mime)}`;
-    const sink = rec.useDir ? new FileSink(store.dir, name) : new DownloadSink(name, mime, false);
+    const sink = rec.useDir ? new FileSink(rec.dir, name) : new DownloadSink(name, mime, false);
     let mr;
     try { mr = new MediaRecorder(stream, { mimeType: mime, ...opts }); }
     catch (e) { log(`録画を開始できません(${suffix || '本体'}): ${e.message}`, 'error'); return; }
@@ -411,8 +416,8 @@ async function endSegment(seg, rec) {
   for (const r of seg.recs) { try { if (r.mr.state !== 'inactive') r.mr.stop(); } catch {} }
   await Promise.all(seg.recs.map((r) => r.done));
   for (const r of seg.recs) {
-    if (!r.sink.bytes) continue;
-    rec.out.push({ name: r.name, kind: r.kind, part: r.part, size: r.sink.bytes, mime: r.mime.split(';')[0], blob: r.sink.blob || null });
+    if (!r.sink.bytes) { if (rec.useDir) await rec.dir.removeEntry(r.name).catch(() => {}); continue; } // 何も録れなかった空のファイル
+    rec.out.push({ name: r.name, dir: rec.sub, kind: r.kind, part: r.part, size: r.sink.bytes, mime: r.mime.split(';')[0], blob: r.sink.blob || null });
   }
   log(`保存: ${seg.recs.map((r) => `${r.name}(${(r.sink.bytes / 1048576).toFixed(1)}MB${r.sink.err ? ' 書込エラーあり' : ''})`).join(', ')}`);
 }
@@ -437,6 +442,7 @@ export async function stopRecording(reason = '不明') {
   emit('change');
   while (rec.rotating) await new Promise((r) => setTimeout(r, 50));
   await endSegment(rec.seg, rec);
+  if (!rec.out.length) await removeIfEmpty(rec.sub);
   rec.video?.stop();
   log(`録画終了（${Math.round(rec.recMs / 1000)} 秒・${rec.out.length} ファイル）`);
   S.rec = null;
@@ -455,7 +461,7 @@ export function setPaused(paused, reason = 'manual') {
   emit('change');
 }
 /**
- * 録画中に会議名を変える。今書いているファイルの名前はそのままで、止めたときに「日時_新しい名前」に付け替える
+ * 録画中に会議名を変える。今書いているフォルダとファイルの名前はそのままで、止めたときに「日時_新しい名前」に付け替える
  * （分割で次のファイルに進んでも同じ土台名で書き、一つの録画としてまとめる）
  */
 export function setRecTitle(title) {
