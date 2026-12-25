@@ -46,10 +46,14 @@ export const stripEdit = (t) => String(t || '').replace(/\s*（編集\d*）$/, '
 /** 保存名の土台（日時_会議名） */
 export const baseFor = (when, title) => `${stamp(when)}_${safeName(clip(String(title || '')))}`;
 
-/** 録画を入れるフォルダの名前（日時_会議名）。フォルダ名の末尾には「.」「~」や空白を使えないので落とす */
-export const dirName = (base) => base.replace(/[\s.~]+$/, '');
-/** 編集版（…_編集、…（編集））を入れるフォルダの名前。元の録画と同じフォルダに入れる */
-export const editDirName = (base) => dirName(base.replace(/(_編集\d*|（編集\d*）)$/, ''));
+/** 録画のフォルダの名前（日時_会議名）かどうか */
+export const isRecDir = (name) => /^\d{4}-\d\d-\d\d_\d{4}_/.test(name);
+/** 録画を入れるフォルダの名前（日時_会議名）。旧形式「会議名_日時」も日時を先頭にする。フォルダ名の末尾には「.」「~」や空白を使えないので落とす */
+export const dirName = (base) => (isRecDir(base) ? base : base.replace(/^(.+?)_(\d{4}-\d\d-\d\d_\d{4})(?=_|$)/, '$2_$1')).replace(/[\s.~]+$/, '');
+/** 編集版（…_編集、…（編集））の土台名から、元の録画の土台名を求める */
+export const originalBase = (base) => base.replace(/(_編集\d*|（編集\d*）)$/, '');
+/** 編集版を入れるフォルダの名前。元の録画と同じフォルダに入れる */
+export const editDirName = (base) => dirName(originalBase(base));
 
 /** 名前から日時と会議名を読む（旧形式「会議名_日時」にも対応） */
 export function parseBase(b) {

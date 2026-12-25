@@ -1,6 +1,6 @@
 // 録画の一覧（PC のフォルダ／今回の録画）と、その状態の保存
 import { idb, log, dlog, safeName } from './util.js';
-import { parseBase, baseFor, dirName, editDirName } from './naming.js';
+import { parseBase, baseFor, dirName, editDirName, originalBase, isRecDir } from './naming.js';
 import { store, downloadBlob, chooseDir, ensureDirPermission, subDir, makeSubDir, removeIfEmpty, exists, placeName } from './storage.js';
 import { mediaDuration, thumbnailOf } from './media.js';
 import { rememberTitle } from './titles.js';
@@ -263,6 +263,50 @@ async function moveFolder(ob, nb, plan) {
   await removeIfEmpty(from);
   return true;
 }
+/** 保存先の直下にある、フォルダに分ける前の録画。名前に日時の無いファイルは、このアプリの録画とは限らないので数えない */
+export const looseEntries = () => (store.dir && 'move' in FileSystemFileHandle.prototype
+  ? [...LIB.values()].filter((e) => e.fromDir && isRecDir(editDirName(e.base)) && e.files.some((f) => !f.dir)) : []);
+/**
+ * フォルダに分ける前の録画を、今の録画と同じ「日時_会議名」のフォルダに入れる。ファイルの名前は変えない。
+ * 1 件ずつ移し、動かせなかった録画は元の場所に残して次へ進む。{ done: まとめた件数, failed: [{ e, why }] } を返す
+ */
+export async function gatherLoose(onProgress = () => {}) {
+  const list = looseEntries().sort((a, b) => (a.base < b.base ? -1 : 1)); // 元の録画を、その編集版より先に
+  const failed = [];
+  for (const [i, e] of list.entries()) {
+    onProgress(e, i, list.length);
+    const why = await gatherOne(e);
+    if (why) failed.push({ e, why });
+  }
+  const done = list.filter((e) => e.files.every((f) => f.dir)).length;
+  log(`以前の録画をフォルダにまとめました: ${done} 件${failed.length ? `（動かせなかった録画 ${failed.length} 件）` : ''}`);
+  return { done, failed };
+}
+/** 1 件をフォルダに移す。動かせなければ、その理由（画面に出す文）を返す */
+const gatherOne = (e) => inTurn(async () => {
+  const files = e.files.filter((f) => !f.dir);
+  if (LIB.get(e.base) !== e || !files.length) return ''; // 順番を待つ間に、削除や移動が済んでいた
+  if (e.state === 'uploading') return 'ドライブへ送っている途中です';
+  // 一部がもうフォルダにあるなら、そこへ。編集版は、元の録画があるフォルダへ
+  const sub = await makeSubDir(dirOf(e) || dirOf(LIB.get(originalBase(e.base)) || e) || editDirName(e.base));
+  if (!sub) return 'フォルダを作れませんでした。保存先が深い場所にあると、名前が長すぎて作れないことがあります';
+  try {
+    const dir = await subDir(sub), plan = [];
+    for (const f of files) {
+      if (await exists(dir, f.name)) return '同じ名前のファイルが、もうフォルダにあります';
+      plan.push({ f, h: await store.dir.getFileHandle(f.name), d: store.dir, from: f.name, to: f.name });
+    }
+    await moveFiles(plan, dir);
+  } catch (err) {
+    log(`フォルダに移せませんでした: ${e.base}（${err.name} ${err.message}）`, 'warn');
+    await removeIfEmpty(sub);
+    return '動かせませんでした。ほかのアプリで開いていたら、閉じてからもう一度押してください';
+  }
+  for (const f of files) f.dir = sub;
+  dlog(`フォルダに移動: ${e.base} → ${sub}（${files.length} ファイル）`);
+  libChanged(e);
+  return '';
+});
 /** PC のファイルを消し、空になった録画のフォルダも消す。消せたファイルを返す */
 export const removeFiles = (files) => inTurn(async () => {
   const gone = [];

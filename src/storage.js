@@ -1,5 +1,6 @@
 // 保存先フォルダ（File System Access）と書き込み
 import { idb, log, dlog, now } from './util.js';
+import { isRecDir } from './naming.js';
 
 export const store = { dir: null, candidate: null };
 const listeners = new Set();
@@ -64,7 +65,11 @@ export async function makeSubDir(name) {
   }
 }
 /** 録画のフォルダ（日時_会議名）が空なら消す。何か残っていれば（編集版・自分で入れたメモなど）ブラウザが断るので、そのまま残る */
-export async function removeIfEmpty(name) { if (/^\d{4}-\d\d-\d\d_\d{4}_/.test(name)) await store.dir.removeEntry(name).catch(() => {}); }
+export async function removeIfEmpty(name) {
+  if (!isRecDir(name)) return;
+  // removeEntry はファイルも消すので、同じ名前のファイルではないことを先に確かめる
+  try { await store.dir.getDirectoryHandle(name); await store.dir.removeEntry(name); } catch {}
+}
 /** dir の中に同じ名前のファイルかフォルダがあるか */
 export const exists = (dir, name) => dir.getFileHandle(name).then(() => true, (e) => e.name === 'TypeMismatchError');
 /** 画面に出す保存場所（例：録画 ／ 2026-12-17_0903_週次定例） */
