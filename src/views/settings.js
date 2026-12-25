@@ -1,12 +1,13 @@
 // 設定画面
-import { h, icon, toast, getLogs, onLog, fill, confirmDialog, clearStoredLogs } from '../util.js';
+import { h, icon, toast, getLogs, onLog, fill, modal, confirmDialog, clearStoredLogs, fmtDate } from '../util.js';
 import { exportLogs } from '../debuglog.js';
 import { APP_VERSION, APP_DATE, CHANGELOG, GUIDE_URL } from '../version.js';
 import { cfg, saveCfg, PRESETS, applyPreset } from '../settings.js';
-import { store, chooseDir, canPickFolder, onStore } from '../storage.js';
+import { store, chooseDir, canPickFolder, onStore, ensureDirPermission, placeName } from '../storage.js';
+import { libEvents, libChanged, scanFolder, looseEntries, gatherLoose } from '../library.js';
 import { driveSupported, driveConfigured, driveConnected, driveEvents, getToken, disconnect, preloadGIS, G } from '../drive.js';
 import { pwa } from '../pwa.js';
-import { pickMime } from '../recorder.js';
+import { S, pickMime } from '../recorder.js';
 import { isWindows, explorerReady, explorerSetup, explorerEvents } from '../explorer.js';
 import { openFolder, explorerSetupDialog } from './open.js';
 
@@ -14,6 +15,7 @@ import { openFolder, explorerSetupDialog } from './open.js';
 export function mountSettings(root) {
   const page = h('div', { class: 'page settings' });
   root.append(page);
+  const loose = looseRow();
   const render = () => {
     fill(page, 
       h('header', { class: 'page-head' }, h('h1', null, '設定')),
@@ -48,6 +50,7 @@ export function mountSettings(root) {
           h('button', { class: 'btn sm', onClick: () => explorerSetupDialog() }, explorerReady(store.dir.name) ? 'やり直す' : '設定する'),
           explorerReady(store.dir.name) ? h('button', { class: 'btn sm', onClick: () => openFolder() }, icon('folder', 14), '開く') : null) : null,
         h('p', { class: 'hint' }, '録画ごとに「日時_会議名」のフォルダ（例：2026-12-17_0903_週次定例）を作り、動画や編集版をまとめて入れます。ファイル名は「日時_会議名_p01.mp4」です。日時が先頭なので、名前順に並べると時系列になります。'),
+        loose.el,
         field('会議名が空のとき', sel([['source', '録っているタブ／ウィンドウの名前を使う（会議名や会議コードなど）'], ['fixed', '下の名前を使う']], cfg.autoName, (v) => setC({ autoName: v }))),
         field('決まった名前（名前が取れないときも）', text(cfg.prefix, (v) => setC({ prefix: v || '会議' }))),
       ]),
@@ -88,12 +91,15 @@ export function mountSettings(root) {
   };
   const setC = (patch) => { Object.assign(cfg, patch); saveCfg(); };
   render();
-  const offS = onStore(render);
+  const scan = () => { scanFolder(); }; // フォルダに分ける前の録画が残っているかを調べる
+  scan();
+  const offS = onStore(() => { render(); scan(); });
+  libEvents.addEventListener('change', loose.update);
   driveEvents.addEventListener('change', render);
   pwa.addEventListener('change', render);
   explorerEvents.addEventListener('change', render);
   const offL = onLog((line) => { const lg = page.querySelector('.log'); if (lg) { lg.textContent += '\n' + line; lg.scrollTop = lg.scrollHeight; } });
-  return () => { offS(); offL(); driveEvents.removeEventListener('change', render); pwa.removeEventListener('change', render); explorerEvents.removeEventListener('change', render); };
+  return () => { offS(); offL(); libEvents.removeEventListener('change', loose.update); driveEvents.removeEventListener('change', render); pwa.removeEventListener('change', render); explorerEvents.removeEventListener('change', render); };
 }
 
 const section = (title, body) => h('section', { class: 'card set' }, h('h2', null, title), body);
@@ -105,6 +111,35 @@ function sel(opts, value, onChange) {
 const num = (value, min, max, onChange, unit) => h('span', null, h('input', { type: 'number', class: 'input num', min, max, value, onChange: (e) => onChange(Number(e.target.value) || 0) }), unit ? ' ' + unit : '');
 const text = (value, onChange, placeholder = '', cls = '') => h('input', { type: 'text', class: 'input ' + cls, value, placeholder, onChange: (e) => onChange(e.target.value) });
 const check = (label, value, onChange) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: value, onChange: (e) => onChange(e.target.checked) }), h('span', null, label));
+
+// ---------- フォルダに分ける前の録画をまとめる ----------
+let gathering = ''; // まとめている間の表示（途中で画面を移っても続く）
+/** フォルダに分ける前の録画が残っているときだけ出す、控えめな 1 行 */
+function looseRow() {
+  const el = h('p', { class: 'hint' });
+  const update = () => {
+    const n = looseEntries().length;
+    el.hidden = !n && !gathering;
+    fill(el, gathering || [`フォルダに分かれていない以前の録画が ${n} 件あります。`, h('button', { class: 'link', onClick: gather }, 'フォルダにまとめる')]);
+  };
+  update();
+  return { el, update };
+}
+async function gather() {
+  if (S.rec) { toast('録画中はまとめられません。録画を止めてから押してください。', 'error'); return; }
+  if (!(await confirmDialog('以前の録画をフォルダにまとめますか？',
+    `「${placeName('')}」に直接入っている録画 ${looseEntries().length} 件を、録画ごとの「日時_会議名」フォルダに移します。編集版は、元の録画と同じフォルダに入ります。\n\nファイルの名前と中身は変わりません。録画ではないファイルや、名前に日時の無いファイルは動かしません。`, 'まとめる'))) return;
+  if (gathering || !(await ensureDirPermission())) return;
+  const { done, failed } = await gatherLoose((e, i, all) => { gathering = `フォルダにまとめています…（${i} / ${all} 件）`; libChanged(e); }).finally(() => { gathering = ''; libChanged(); });
+  await scanFolder();
+  if (!failed.length) { toast(`${done} 件の録画をフォルダにまとめました`, 'ok'); return; }
+  modal({
+    title: done ? `${done} 件をまとめました（${failed.length} 件はそのまま）` : 'まとめられませんでした',
+    body: [h('p', null, '次の録画は、元の場所に残しています。'),
+      h('ul', { class: 'files' }, failed.map(({ e, why }) => h('li', null, h('span', null, h('b', null, e.title), ` ${fmtDate(e.when)}`, h('br'), h('span', { class: 'hint' }, why)))))],
+    actions: [{ label: '閉じる', kind: 'primary' }],
+  });
+}
 
 // 更新内容：新しい 3 版は開いて、それより前は畳んでおく
 function changelogBox() {
